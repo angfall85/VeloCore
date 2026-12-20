@@ -7,6 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
+logoFile="velocore-logo.png"
 description="Performance optimizations for chunks, entities and rendering. Each module can be switched off in config/velocore-startup.toml or on the settings screen; modules that Sodium, Embeddium, Iris, Lithium, ModernFix, C2ME or Moonrise already cover are skipped automatically."
 
 [[accessTransformers]]

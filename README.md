@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="velocore-logo.png" alt="VeloCore logo" width="160">
+</p>
+
 # VeloCore
 
 **English** · [Українська](README.uk.md)
@@ -131,6 +135,7 @@ Every run needs a new id; existing profiles are protected from reuse. Benchmark 
 | `compat-mods/manifest.csv` | Versions, sources and checksums of the third-party mods used for compatibility tests (the JARs themselves are not distributed) |
 | `results/stage9/perf/` | Raw data of the final Stage 9 comparison |
 | `.github/ISSUE_TEMPLATE/` | Bug report and feature request templates |
+| `velocore-logo.png` | Logo for the READMEs and the NeoForge mod list (copied into the JAR at build time) |
 
 Raw data of earlier stages (run JSON, screenshots, heap analyses) contains local paths of the test machine and is not part of the repository. Links to `results/` in the stage reports only work in the local copy; all summary figures are given in the reports themselves.
 

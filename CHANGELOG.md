@@ -24,6 +24,11 @@
 - Розділ про використання ШІ в розробці (обидві версії README і нотатки до випуску).
 - Код мода й JAR не змінилися (SHA-256 `b5d6b57c…96378ee`).
 
+### Логотип
+
+- `velocore-logo.png` (512×512) показується в списку модів NeoForge (`logoFile` у `neoforge.mods.toml`) і на початку обох README. Файл лежить у корені репозиторію; `processResources` копіює його в ресурси мода.
+- Версія, залежності й код не змінилися: у JAR додано лише логотип і поле `logoFile`. Новий SHA-256 `989df940…1d05acc` (303 387 байтів).
+
 ## 0.1.0-alpha · 20 грудня 2026 · Етап 8: сумісність
 
 - **Нові автопропуски модулів за сумісністю.** `surfaceContext` і `aquiferScratch` пропускаються за `c2me`: C2ME перезаписує `SurfaceRules$Context.updateY` і `Aquifer$NoiseBasedAquifer.computeSubstance` власними версіями без алокацій. `blockCollision` пропускається за `moonrise`: Moonrise дає `Level` власні `noCollision`, `findSupportingBlock` і `collidesWithSuffocatingBlock`. Інші модулі поряд з цими модами лишаються активними; проби еквівалентності з ними дають 0 відмінностей у коді VeloCore.

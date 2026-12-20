@@ -81,7 +81,7 @@ Full list: [LIMITATIONS.md](LIMITATIONS.md).
 
 | File | Size | SHA-256 |
 | --- | --- | --- |
-| `velocore-0.1.0-beta.jar` | 122,672 bytes | `b5d6b57c3f93f3eb8fce73f7e7cb2c7ec94650bbe4ef22f33fb22e7aa96378ee` |
+| `velocore-0.1.0-beta.jar` | 303,387 bytes | `989df9409f3a04ca8a548584fdb7fae8276e0bd1a62d79288da3f59d71d05acc` |
 
 To check the file on Windows, run this in PowerShell:
 

@@ -9,6 +9,9 @@ base.archivesName = mod_id
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // MIT: the copyright and permission notice travels with every copy of the mod JAR.
 tasks.named('jar') { from('LICENSE') { rename { 'LICENSE_velocore' } } }
+// Mod list logo (logoFile in neoforge.mods.toml): one copy in the repository root, also used by the READMEs.
+// processResources puts it at the resource root, so it is in the JAR and in development runs.
+tasks.named('processResources') { from('velocore-logo.png') }
 
 def bench = providers.gradleProperty('bench').orNull
 def serverBench = providers.gradleProperty('serverBench').orNull
