@@ -1,0 +1,33 @@
+# Stage 9 final 4-way comparison: A plain all-off, B plain VeloCore, C stack all-off, D stack + VeloCore
+s9cA1|runClient|-Pbench=s9cA1 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cB1|runClient|-Pbench=s9cB1
+s9cC1|runClient|-Pbench=s9cC1 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cD1|runClient|-Pbench=s9cD1 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling
+s9cD2|runClient|-Pbench=s9cD2 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling
+s9cC2|runClient|-Pbench=s9cC2 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cB2|runClient|-Pbench=s9cB2
+s9cA2|runClient|-Pbench=s9cA2 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cB3|runClient|-Pbench=s9cB3
+s9cA3|runClient|-Pbench=s9cA3 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cD3|runClient|-Pbench=s9cD3 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling
+s9cC3|runClient|-Pbench=s9cC3 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cC4|runClient|-Pbench=s9cC4 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cD4|runClient|-Pbench=s9cD4 -PcompatMods=sodium,lithium,ferrite-core,modernfix,immediatelyfast,entityculling
+s9cA4|runClient|-Pbench=s9cA4 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9cB4|runClient|-Pbench=s9cB4
+s9sA1|runServer|-PserverBench=s9sA1 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sB1|runServer|-PserverBench=s9sB1
+s9sC1|runServer|-PserverBench=s9sC1 -PcompatMods=lithium,ferrite-core,modernfix -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sD1|runServer|-PserverBench=s9sD1 -PcompatMods=lithium,ferrite-core,modernfix
+s9sD2|runServer|-PserverBench=s9sD2 -PcompatMods=lithium,ferrite-core,modernfix
+s9sC2|runServer|-PserverBench=s9sC2 -PcompatMods=lithium,ferrite-core,modernfix -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sB2|runServer|-PserverBench=s9sB2
+s9sA2|runServer|-PserverBench=s9sA2 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sB3|runServer|-PserverBench=s9sB3
+s9sA3|runServer|-PserverBench=s9sA3 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sD3|runServer|-PserverBench=s9sD3 -PcompatMods=lithium,ferrite-core,modernfix
+s9sC3|runServer|-PserverBench=s9sC3 -PcompatMods=lithium,ferrite-core,modernfix -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sC4|runServer|-PserverBench=s9sC4 -PcompatMods=lithium,ferrite-core,modernfix -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sD4|runServer|-PserverBench=s9sD4 -PcompatMods=lithium,ferrite-core,modernfix
+s9sA4|runServer|-PserverBench=s9sA4 -PconfigFile=tests/config/all-off.toml -PexpectDisabled=chunkPacking,surfaceContext,aquiferScratch,climateLookup,brainTick,poiScan,blockCollision,sectionPositions,skyColor,shaderSamplers,modelVariants
+s9sB4|runServer|-PserverBench=s9sB4

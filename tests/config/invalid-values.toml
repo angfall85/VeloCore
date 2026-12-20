@@ -1,0 +1,10 @@
+# Runtime test: valid TOML with invalid values, a missing section and an unknown key.
+[chunks]
+chunkPacking = "maybe"
+surfaceContext = 1
+aquiferScratch = "FALSE"
+unknownOption = true
+
+[entities]
+brainTick = [true]
+poiScan = 2026-12-19

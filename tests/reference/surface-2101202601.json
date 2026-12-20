@@ -1,0 +1,86 @@
+{
+    "seed":  2101202601,
+    "source":  "Stage 7 run s7final1 (VeloCore all modules on); Stages 4-6 proved ON/OFF identical to vanilla. Parts (biomes, WG heightmaps) from Stage 8 run s8bo1, whose 8 digests equal these.",
+    "surface":  [
+                    {
+                        "x":  -400,
+                        "z":  -400,
+                        "digest":  "3d13365f1ab0acccbc368c13c99400ae31a534935b5535b7f673936b311a76af",
+                        "parts":  {
+                                      "biomes":  "f4af39d8ea6d917c",
+                                      "heightmap.WORLD_SURFACE_WG":  "eb6fdc41869ca219",
+                                      "heightmap.OCEAN_FLOOR_WG":  "665bf48303f18a6c"
+                                  }
+                    },
+                    {
+                        "x":  -424,
+                        "z":  -400,
+                        "digest":  "5a0be64b6919ba75d48947e7b6c82aeb534c0916e49f63dc0032a7645f236866",
+                        "parts":  {
+                                      "biomes":  "26b012b7cebd1321",
+                                      "heightmap.WORLD_SURFACE_WG":  "e56541a0c5deafc1",
+                                      "heightmap.OCEAN_FLOOR_WG":  "8e2fecb8108ddcbe"
+                                  }
+                    },
+                    {
+                        "x":  -448,
+                        "z":  -400,
+                        "digest":  "ae75daa0ae37d35ca2d59e870f2127d57773318a5e373bedd8d934f6099c213c",
+                        "parts":  {
+                                      "biomes":  "e3501199c3126a09",
+                                      "heightmap.WORLD_SURFACE_WG":  "e56541a0c5deafc1",
+                                      "heightmap.OCEAN_FLOOR_WG":  "c98cd0b37849d33f"
+                                  }
+                    },
+                    {
+                        "x":  -472,
+                        "z":  -400,
+                        "digest":  "6cccaaaeccb505f6c54a0ac0d9eca011b4e6e2b0fb25901f63464ee4af3a919a",
+                        "parts":  {
+                                      "biomes":  "f4a13d4db5286f8f",
+                                      "heightmap.WORLD_SURFACE_WG":  "e56541a0c5deafc1",
+                                      "heightmap.OCEAN_FLOOR_WG":  "2af58328c3623b02"
+                                  }
+                    },
+                    {
+                        "x":  -496,
+                        "z":  -400,
+                        "digest":  "44371ed1925eb7a0ca65fa6f513b10e10621123d22df9c128209487c9b58a94b",
+                        "parts":  {
+                                      "biomes":  "31d2694202c9cf10",
+                                      "heightmap.WORLD_SURFACE_WG":  "e56541a0c5deafc1",
+                                      "heightmap.OCEAN_FLOOR_WG":  "0b892a4f9508c08f"
+                                  }
+                    },
+                    {
+                        "x":  -520,
+                        "z":  -400,
+                        "digest":  "805722e83bc1e93eff77af0ab89896fee72ac7364a2182f3f4d4084142af504f",
+                        "parts":  {
+                                      "biomes":  "61622efcf74771fa",
+                                      "heightmap.WORLD_SURFACE_WG":  "2bf9388800f8218c",
+                                      "heightmap.OCEAN_FLOOR_WG":  "9b9ce2112a0cbf85"
+                                  }
+                    },
+                    {
+                        "x":  -544,
+                        "z":  -400,
+                        "digest":  "a2bde10e32115ce6b40d7e7f843f190c77efe6544e6b2e6e6dba26fcb2b043b9",
+                        "parts":  {
+                                      "biomes":  "3a948eb688669a44",
+                                      "heightmap.WORLD_SURFACE_WG":  "733c47e7daeaa997",
+                                      "heightmap.OCEAN_FLOOR_WG":  "733c47e7daeaa997"
+                                  }
+                    },
+                    {
+                        "x":  -568,
+                        "z":  -400,
+                        "digest":  "7a9c1ab190ea660dc159acf0d2eb48d5d4f391d34e91af329068b89606b81112",
+                        "parts":  {
+                                      "biomes":  "8bae5e7478c0e05e",
+                                      "heightmap.WORLD_SURFACE_WG":  "33fb5dacb72a12d5",
+                                      "heightmap.OCEAN_FLOOR_WG":  "33fb5dacb72a12d5"
+                                  }
+                    }
+                ]
+}

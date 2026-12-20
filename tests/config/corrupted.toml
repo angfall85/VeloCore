@@ -1,0 +1,4 @@
+# Runtime test: broken TOML (unclosed table header and a dangling assignment).
+[chunks
+chunkPacking = false
+brainTick =

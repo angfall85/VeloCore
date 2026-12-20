@@ -1,0 +1,24 @@
+# Text files are stored with LF in the repository; the working copy follows the platform.
+* text=auto
+
+# Files packed into the mod JAR (and test inputs) keep LF everywhere, so the built JAR is byte-identical whatever
+# the platform or the Git line-ending settings of the checkout.
+LICENSE text eol=lf
+src/main/resources/** text eol=lf
+src/main/templates/** text eol=lf
+tests/** text eol=lf
+
+# Shell scripts must keep LF, Windows scripts CRLF.
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.jar binary
+*.png binary
+*.zip binary
+
+# Disable autocrlf on generated files, they always generate with LF
+src/generated/**/.cache/* text eol=lf
+src/generated/**/*.json text eol=lf

@@ -1,0 +1,17 @@
+# Runtime test: four modules switched off by the user (two server, two client).
+[chunks]
+chunkPacking = false
+surfaceContext = true
+aquiferScratch = true
+climateLookup = true
+
+[entities]
+brainTick = false
+poiScan = true
+blockCollision = true
+
+[rendering]
+sectionPositions = true
+skyColor = false
+shaderSamplers = true
+modelVariants = false

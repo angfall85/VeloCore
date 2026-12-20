@@ -1,0 +1,28 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "dev.velocore.mixin",
+  "plugin": "dev.velocore.ModuleSelector",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PalettedContainerMixin",
+    "SurfaceRulesContextMixin",
+    "NoiseBasedAquiferMixin",
+    "ClimateRTreeMixin",
+    "ClimateRTreeNodeMixin",
+    "BrainMixin",
+    "GateBehaviorMixin",
+    "ShufflingListAccessor",
+    "PoiManagerMixin",
+    "BlockCollisionsMixin",
+    "CollisionGetterMixin"
+  ],
+  "client": [
+    "LevelRendererMixin",
+    "ClientLevelSkyMixin",
+    "FogRendererMixin",
+    "ShaderInstanceMixin",
+    "WeightedBakedModelMixin"
+  ],
+  "injectors": { "defaultRequire": 0 }
+}

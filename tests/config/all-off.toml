@@ -1,0 +1,17 @@
+# Runtime test: every module switched off (VeloCore installed but inactive) for ON/OFF comparisons with other mods.
+[chunks]
+chunkPacking = false
+surfaceContext = false
+aquiferScratch = false
+climateLookup = false
+
+[entities]
+brainTick = false
+poiScan = false
+blockCollision = false
+
+[rendering]
+sectionPositions = false
+skyColor = false
+shaderSamplers = false
+modelVariants = false

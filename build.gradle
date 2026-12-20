@@ -1,0 +1,523 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+version = mod_version
+group = mod_group_id
+base.archivesName = mod_id
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// MIT: the copyright and permission notice travels with every copy of the mod JAR.
+tasks.named('jar') { from('LICENSE') { rename { 'LICENSE_velocore' } } }
+
+def bench = providers.gradleProperty('bench').orNull
+def serverBench = providers.gradleProperty('serverBench').orNull
+def manual = providers.gradleProperty('metrics').getOrElse('false').toBoolean()
+if (bench != null) {
+    if (!(bench ==~ /[a-zA-Z0-9_-]{1,32}/) || manual || serverBench != null) {
+        throw new GradleException('Use a unique -Pbench=id without -Pmetrics=true or -PserverBench')
+    }
+}
+if (serverBench != null && !(serverBench ==~ /[a-zA-Z0-9_-]{1,32}/)) {
+    throw new GradleException('Use a unique -PserverBench=id')
+}
+if (bench != null || serverBench != null) {
+    layout.buildDirectory = layout.projectDirectory.dir('build/benchmark')
+    sourceSets.main.java.srcDir 'src/benchmark/java'
+    tasks.named('jar') { exclude 'dev/velocore/bench/**' }
+    // Test-only JAR with the benchmark classes, for runs in real (launcher-installed) clients and servers. The probes
+    // stay inert unless -Dvelocore.bench or -Dvelocore.serverBench is given. Never a release artifact.
+    tasks.register('benchJar', Jar) {
+        from sourceSets.main.output
+        archiveClassifier = 'bench'
+        destinationDirectory = layout.buildDirectory.dir('bench-libs')
+    }
+}
+def profile = file(bench == null ? 'run/client' : "run/bench-${bench}")
+def serverProfile = file(serverBench == null ? 'run/server' : "run/server-bench-${serverBench}")
+def control = providers.gradleProperty('control').getOrElse('false').toBoolean()
+def visits = providers.gradleProperty('visits').getOrElse('2').toInteger()
+// -PserverBenchTicks=N: longer server stress run (default 600 measured ticks)
+def serverBenchTicks = providers.gradleProperty('serverBenchTicks').getOrElse('600').toInteger()
+def seconds = providers.gradleProperty('seconds').getOrElse('45').toInteger()
+def capture = providers.gradleProperty('profileJfr').getOrElse('false').toBoolean()
+def positionSwitch = providers.gradleProperty('sectionPositions').orNull
+def stage4Switch = providers.gradleProperty('stage4').orNull
+def stage5Switch = providers.gradleProperty('stage5').orNull
+def stage6Switch = providers.gradleProperty('stage6').orNull
+def chunkSwitches = ['chunkPacking', 'surfaceContext', 'aquiferScratch', 'climateLookup'].collectEntries { name ->
+    def raw = providers.gradleProperty(name).orNull ?: stage4Switch
+    if (raw != null && !(raw in ['true', 'false'])) {
+        throw new GradleException("Use -P${name}=true or -P${name}=false")
+    }
+    [(name): raw]
+}
+def stage5Switches = ['brainTick', 'poiScan', 'blockCollision'].collectEntries { name ->
+    def raw = providers.gradleProperty(name).orNull ?: stage5Switch
+    if (raw != null && !(raw in ['true', 'false'])) {
+        throw new GradleException("Use -P${name}=true or -P${name}=false")
+    }
+    [(name): raw]
+}
+def stage6Switches = ['skyColor', 'shaderSamplers', 'modelVariants'].collectEntries { name ->
+    def raw = providers.gradleProperty(name).orNull ?: stage6Switch
+    if (raw != null && !(raw in ['true', 'false'])) {
+        throw new GradleException("Use -P${name}=true or -P${name}=false")
+    }
+    [(name): raw]
+}
+if (positionSwitch != null && !(positionSwitch in ['true', 'false'])) {
+    throw new GradleException('Use -PsectionPositions=true or -PsectionPositions=false')
+}
+if (stage4Switch != null && !(stage4Switch in ['true', 'false'])) {
+    throw new GradleException('Use -Pstage4=true or -Pstage4=false')
+}
+if (stage5Switch != null && !(stage5Switch in ['true', 'false'])) {
+    throw new GradleException('Use -Pstage5=true or -Pstage5=false')
+}
+if (stage6Switch != null && !(stage6Switch in ['true', 'false'])) {
+    throw new GradleException('Use -Pstage6=true or -Pstage6=false')
+}
+if (!(visits in 2..12) || !(seconds in 45..120)) throw new GradleException('Use 2..12 visits and 45..120 seconds')
+
+// Compatibility runs: -PcompatMods=sodium,lithium copies the matching JARs from compat-mods/ into a fresh profile.
+def compatMods = (providers.gradleProperty('compatMods').orNull ?: '').split(',').collect { it.trim() }.findAll { it }
+// An id is a Modrinth slug from compat-mods/manifest.csv (exact file, verified by SHA-512 when downloaded) or,
+// for older runs, the unique prefix of a JAR name.
+def manifestFiles = [:]
+def manifestCsv = file('compat-mods/manifest.csv')
+if (manifestCsv.isFile()) {
+    def lines = manifestCsv.readLines('UTF-8')
+    def header = lines[0].replace('\uFEFF', '').split(',').collect { it.replace('"', '') }
+    lines.drop(1).findAll { it.trim() }.each { line ->
+        def row = [header, line.split(',', -1).collect { it.replace('"', '') }].transpose().collectEntries()
+        if (row.Sha512Ok == 'True') manifestFiles[row.Slug] = row.File
+    }
+}
+def compatJars = compatMods.collect { id ->
+    if (!(id ==~ /[a-z0-9][a-z0-9_-]{1,40}/)) throw new GradleException('Use -PcompatMods=id1,id2 with lower-case slugs or mod ids')
+    if (manifestFiles[id] != null) {
+        def exact = file("compat-mods/${manifestFiles[id]}")
+        if (!exact.isFile()) throw new GradleException("compatMods: ${exact} from manifest.csv is missing")
+        return exact
+    }
+    def matches = (file('compat-mods').listFiles() ?: []).findAll { it.name.toLowerCase().startsWith(id) && it.name.endsWith('.jar') }
+    if (matches.size() != 1) throw new GradleException("compatMods: expected one compat-mods/${id}*.jar, found ${matches*.name}")
+    matches[0]
+}
+if (!compatJars.isEmpty() && bench == null && serverBench == null) {
+    throw new GradleException('-PcompatMods needs a fresh -Pbench=id or -PserverBench=id profile')
+}
+if (compatJars.unique(false).size() != compatJars.size()) throw new GradleException('compatMods: the same JAR is named twice')
+// Shader runs: -PshaderPack=file.zip from compat-mods/shaderpacks is copied into the profile and enabled for Iris.
+def shaderPack = providers.gradleProperty('shaderPack').orNull
+def shaderSource = shaderPack == null ? null : file("compat-mods/shaderpacks/${shaderPack}")
+if (shaderSource != null && (!shaderSource.isFile() || bench == null)) {
+    throw new GradleException('-PshaderPack needs a file in compat-mods/shaderpacks and a fresh -Pbench=id profile')
+}
+// -PvanillaSurface=true: the fresh SURFACE chunks must equal the vanilla reference of the benchmark seed
+// (only for runs without mods that change world generation on purpose).
+def vanillaSurface = providers.gradleProperty('vanillaSurface').getOrElse('false').toBoolean()
+def surfaceReferenceFile = file('tests/reference/surface-2101202601.json')
+def heapPathTool = file('tools/HeapPath.java')
+def advancedStatuses = ['minecraft:carvers', 'minecraft:features', 'minecraft:initialize_light', 'minecraft:light',
+                        'minecraft:spawn', 'minecraft:full']
+// The default NeoForm pipeline recompiles Minecraft, which renames synthetic lambdas (lambda$1 instead of
+// lambda$init$2). Third-party mixins target the production names, so compatibility runs use the original
+// class files with binary patches, exactly like a production install. -PbinaryGame=true gives the VeloCore-only
+// control run on the same game jar. It uses its own build directory so the two pipelines never overwrite each other.
+def binaryGameRaw = providers.gradleProperty('binaryGame').orNull
+if (binaryGameRaw != null && !(binaryGameRaw in ['true', 'false'])) throw new GradleException('Use -PbinaryGame=true')
+def binaryGame = !compatJars.isEmpty() || binaryGameRaw == 'true'
+if (binaryGame) {
+    if (bench == null && serverBench == null) throw new GradleException('-PbinaryGame needs -Pbench=id or -PserverBench=id')
+    layout.buildDirectory = layout.projectDirectory.dir('build/binary')
+}
+// Configuration runs: -PconfigFile=path copies a prepared velocore-startup.toml into the fresh profile, and
+// -PexpectDisabled=a,b names the modules that file switches off. -PscreenProbe=true drives the settings screen.
+def configFile = providers.gradleProperty('configFile').orNull
+def configSource = configFile == null ? null : file(configFile)
+if (configSource != null && (!configSource.isFile() || (bench == null && serverBench == null))) {
+    throw new GradleException('-PconfigFile needs an existing file and a fresh -Pbench=id or -PserverBench=id profile')
+}
+// -PdefaultConfigFile=path copies a file into defaultconfigs/ (what modpacks ship), used when the main file is missing.
+def defaultConfigFile = providers.gradleProperty('defaultConfigFile').orNull
+def defaultConfigSource = defaultConfigFile == null ? null : file(defaultConfigFile)
+if (defaultConfigSource != null && (!defaultConfigSource.isFile() || (bench == null && serverBench == null))) {
+    throw new GradleException('-PdefaultConfigFile needs an existing file and a fresh -Pbench=id or -PserverBench=id profile')
+}
+def expectDisabled = (providers.gradleProperty('expectDisabled').orNull ?: '').split(',').collect { it.trim() }.findAll { it }
+def screenProbe = providers.gradleProperty('screenProbe').getOrElse('false').toBoolean()
+// -PexpectConfigError=true: the run deliberately makes the file unloadable for NeoForge (locked file test).
+def expectConfigError = providers.gradleProperty('expectConfigError').getOrElse('false').toBoolean()
+def benchLang = providers.gradleProperty('benchLang').orNull
+if (benchLang != null && !(benchLang ==~ /[a-z]{2}_[a-z]{2}/)) throw new GradleException('Use -PbenchLang=uk_ua')
+// Every module whose switch is not false must be wired when no other optimization mod is installed.
+def moduleSwitches = [sectionPositions: positionSwitch] + chunkSwitches + stage5Switches + stage6Switches
+def verifyAudit = { data, File result ->
+    if (data.mixinAudit == null || data.mixinAudit.ok != true) {
+        throw new GradleException("Mixin audit failed in ${result}: ${data.mixinAudit?.failures}")
+    }
+    if (compatJars.isEmpty()) {
+        data.mixinAudit.modules.each { name, state ->
+            if (moduleSwitches[name] != 'false' && !(name in expectDisabled) && state != 'active') {
+                throw new GradleException("Module ${name} is not active (${state}) in ${result}")
+            }
+        }
+    }
+    // The configuration the mixins were selected with equals what NeoForge loaded, and the file is now correct.
+    if (expectConfigError) {
+        if (data.config == null || data.config.neoForgeLoaded != false || data.config.loadError == null) {
+            throw new GradleException("Expected NeoForge to fail loading the configuration in ${result}: ${data.config}")
+        }
+    } else if (data.config == null || data.config.ok != true) {
+        throw new GradleException("Configuration check failed in ${result}: ${data.config?.failures}")
+    }
+    data.config.moduleStatus.each { name, status ->
+        if (status.state == 'FAILED') throw new GradleException("Module ${name} failed its self-check in ${result}")
+        // A client module named in -PexpectDisabled is NOT_ON_THIS_SIDE on the dedicated server: that is not a failure.
+        if (name in expectDisabled && status.state != 'DISABLED_BY_USER' && status.state != 'NOT_ON_THIS_SIDE') {
+            throw new GradleException("Module ${name} should be disabled by the configuration file, is ${status.state} in ${result}")
+        }
+        if (!(name in expectDisabled) && status.state == 'DISABLED_BY_USER') {
+            throw new GradleException("Module ${name} is unexpectedly disabled by the configuration file in ${result}")
+        }
+    }
+}
+def copyConfig = { File profileDir ->
+    if (configSource != null) {
+        new File(profileDir, 'config').mkdirs()
+        java.nio.file.Files.copy(configSource.toPath(), new File(profileDir, 'config/velocore-startup.toml').toPath())
+    }
+    if (defaultConfigSource != null) {
+        new File(profileDir, 'defaultconfigs').mkdirs()
+        java.nio.file.Files.copy(defaultConfigSource.toPath(), new File(profileDir, 'defaultconfigs/velocore-startup.toml').toPath())
+    }
+}
+
+neoForge {
+    enable {
+        version = project.neo_version
+        disableRecompilation = binaryGame
+    }
+    accessTransformers.from('src/main/resources/META-INF/accesstransformer.cfg')
+    runs {
+        client {
+            client()
+            gameDirectory = profile
+            if (positionSwitch != null) systemProperty 'velocore.sectionPositions', positionSwitch
+            chunkSwitches.each { name, val ->
+                if (val != null) systemProperty "velocore.${name}", val
+            }
+            stage5Switches.each { name, val ->
+                if (val != null) systemProperty "velocore.${name}", val
+            }
+            stage6Switches.each { name, val ->
+                if (val != null) systemProperty "velocore.${name}", val
+            }
+            if (manual) systemProperty 'velocore.metrics', 'true'
+            if (bench != null) {
+                systemProperty 'velocore.bench', bench
+                systemProperty 'velocore.control', control.toString()
+                systemProperty 'velocore.visits', visits.toString()
+                systemProperty 'velocore.seconds', seconds.toString()
+                if (screenProbe) {
+                    systemProperty 'velocore.screenProbe', 'true'
+                    systemProperty 'velocore.expectStates', expectDisabled.collect { "${it}=DISABLED_BY_USER" }.join(',')
+                }
+                if (capture) {
+                    jvmArgument '-XX:FlightRecorderOptions=repository=./jfr-temp,memorysize=32m'
+                    jvmArgument '-XX:StartFlightRecording=filename=allocations.jfr,settings=profile,disk=false,dumponexit=true'
+                }
+                jvmArgument '-Xms1G'
+                jvmArgument '-Xmx4G'
+            }
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        server {
+            server()
+            gameDirectory = serverProfile
+            programArgument '--nogui'
+            chunkSwitches.each { name, val ->
+                if (val != null) systemProperty "velocore.${name}", val
+            }
+            stage5Switches.each { name, val ->
+                if (val != null) systemProperty "velocore.${name}", val
+            }
+            if (serverBench != null) {
+                systemProperty 'velocore.serverBench', serverBench
+                systemProperty 'velocore.serverBenchTicks', serverBenchTicks.toString()
+                // -PbiomeTie=qx,qy,qz[;...]: report exact ties of the vanilla climate search at these quart positions
+                def biomeTie = providers.gradleProperty('biomeTie').orNull
+                if (biomeTie != null) systemProperty 'velocore.biomeTie', biomeTie
+                if (capture) {
+                    jvmArgument '-XX:FlightRecorderOptions=repository=./jfr-temp,memorysize=32m'
+                    jvmArgument '-XX:StartFlightRecording=filename=server-ticks.jfr,settings=profile,disk=false,dumponexit=true'
+                }
+                jvmArgument '-Xms1G'
+                jvmArgument '-Xmx4G'
+            }
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+if (bench != null) {
+    def template = file('src/benchmark/options.txt')
+    tasks.named('runClient') {
+        doFirst {
+            profile.mkdirs()
+            if (new File(profile, 'saves').exists() || new File(profile, 'options.txt').exists()) {
+                throw new GradleException('Benchmark profile already used. Choose a new -Pbench=id.')
+            }
+            java.nio.file.Files.copy(template.toPath(), new File(profile, 'options.txt').toPath())
+            if (benchLang != null) { def opts = new File(profile, 'options.txt'); opts << (opts.text.endsWith('\n') ? '' : '\n') + "lang:${benchLang}\n" }
+            copyConfig(profile)
+            compatJars.each { jar ->
+                new File(profile, 'mods').mkdirs()
+                java.nio.file.Files.copy(jar.toPath(), new File(profile, "mods/${jar.name}").toPath())
+            }
+            if (shaderSource != null) {
+                new File(profile, 'shaderpacks').mkdirs()
+                new File(profile, 'config').mkdirs()
+                java.nio.file.Files.copy(shaderSource.toPath(), new File(profile, "shaderpacks/${shaderSource.name}").toPath())
+                new File(profile, 'config/iris.properties').text = "enableShaders=true\nshaderPack=${shaderSource.name}\ndisableUpdateMessage=true\n"
+            }
+        }
+        doLast {
+            def firstSurface = null
+            for (int i = 1; i <= visits; i++) {
+                def scenario = i == 1 ? 'fresh' : (i == 2 ? 'reload' : 'reload' + (i - 1))
+                def result = new File(profile, scenario + '.json')
+                if (!result.isFile()) throw new GradleException("Missing benchmark output: " + result)
+                def data = new groovy.json.JsonSlurper().parse(result)
+                if (data.scenario != scenario || data.metricsEnabled == control || data.overflow ||
+                        data.referenceFrames <= 0 || data.elapsedNs < seconds * 1000000000L ||
+                        (!control && (data.frames.times.count != data.referenceFrames || data.ticks.count < 2))) {
+                    throw new GradleException("Invalid benchmark output: " + result)
+                }
+                verifyAudit(data, result)
+                if (screenProbe && i == 1 && (data.screenProbe == null || data.screenProbe.ok != true)) {
+                    throw new GradleException("Settings screen probe failed in ${result}: ${data.screenProbe?.failures}")
+                }
+                def surface = data.surfaceDigests
+                if (surface == null || surface.size() != 8 || surface.any { it.digest == null }) {
+                    throw new GradleException("Missing SURFACE digests in ${result}")
+                }
+                // A chunk is "stable" when its status was the same before and after hashing and a second digest equals
+                // the first. Another mod (C2ME) may generate a SURFACE proto chunk further (carvers) before or while it is
+                // hashed: then its blocks and worldgen heightmaps (carvers update OCEAN_FLOOR_WG) are not comparable, but
+                // its biomes, fixed by the biomes stage, still must match.
+                def stableAt = { s -> s.stable != false && (s.statusBefore ?: s.status) == s.status ? s.status : null }
+                def sameTerrain = { a, b -> a?.biomes != null && a.biomes == b?.biomes }
+                def advanced = { s -> s.status in advancedStatuses || stableAt(s) == null }
+                if (firstSurface == null) {
+                    firstSurface = surface
+                    if (vanillaSurface) {
+                        def reference = new groovy.json.JsonSlurper().parse(surfaceReferenceFile).surface
+                        surface.eachWithIndex { s, n ->
+                            def r = reference[n]
+                            if (s.x != r.x || s.z != r.z) throw new GradleException("SURFACE probe positions differ from the reference in ${result}")
+                            if (stableAt(s) == 'minecraft:surface') {
+                                if (s.digest != r.digest) throw new GradleException("Fresh SURFACE chunk ${s.x},${s.z} differs from vanilla worldgen in ${result}")
+                            } else if (advanced(s) && sameTerrain(s.parts, r.parts)) {
+                                println("Fresh SURFACE chunk ${s.x},${s.z} was generated further by another mod (${s.statusBefore} -> ${s.status}, stable ${s.stable}); its biomes equal vanilla (${result.name})")
+                            } else {
+                                throw new GradleException("Fresh SURFACE chunk ${s.x},${s.z} (${s.statusBefore} -> ${s.status}) differs from vanilla worldgen in ${result}")
+                            }
+                        }
+                    }
+                } else {
+                    surface.eachWithIndex { s, n ->
+                        def f = firstSurface[n]
+                        if (s.x != f.x || s.z != f.z) throw new GradleException("SURFACE probe positions changed in ${result}")
+                        if (stableAt(s) != null && stableAt(s) == stableAt(f)) {
+                            if (s.digest != f.digest) throw new GradleException("SURFACE digests changed after reload in ${result}")
+                        } else if ((advanced(s) || advanced(f)) && sameTerrain(s.parts, f.parts)) {
+                            println("SURFACE chunk ${s.x},${s.z} was generated further by another mod (${f.status} -> ${s.status}); its biomes are unchanged (${result.name})")
+                        } else {
+                            throw new GradleException("SURFACE chunk ${s.x},${s.z} changed status ${f.status} -> ${s.status} or biomes in ${result}")
+                        }
+                    }
+                }
+            }
+            def lifetimeFile = new File(profile, 'lifetime.json')
+            def lifetimeData = lifetimeFile.isFile() ? new groovy.json.JsonSlurper().parse(lifetimeFile) : null
+            def forced = lifetimeData?.find { it.phase == 'forcedGc' }
+            if (forced == null) throw new GradleException("Missing leak check in ${lifetimeFile}")
+            def retained = forced.stillReachableOrPending
+            if (!retained.isEmpty()) {
+                // A world of an earlier visit still reachable is a growing leak. The last world may be kept by another
+                // mod until the next world opens; the heap dump must prove who holds it and that VeloCore does not.
+                if (retained.any { !it.startsWith("${visits}/") }) {
+                    throw new GradleException("Objects of earlier closed worlds are still reachable: ${retained}")
+                }
+                def dump = new File(profile, 'retained.hprof')
+                if (!dump.isFile()) throw new GradleException("Last world still reachable (${retained}) and no heap dump to explain it")
+                def classesOf = [clientLevel: 'net.minecraft.client.multiplayer.ClientLevel', connection: 'net.minecraft.client.multiplayer.ClientPacketListener',
+                                 chunks: 'net.minecraft.client.multiplayer.ClientChunkCache', player: 'net.minecraft.client.player.LocalPlayer',
+                                 serverLevel: 'net.minecraft.server.level.ServerLevel', server: 'net.minecraft.client.server.IntegratedServer']
+                def wanted = retained.collect { classesOf[it.substring(it.indexOf('/') + 1)] }.unique().join(',')
+                def java = new File(System.getProperty('java.home'), 'bin/java.exe').absolutePath
+                def process = new ProcessBuilder(java, '-Xmx6G', heapPathTool.absolutePath, dump.absolutePath, wanted, '50')
+                        .redirectErrorStream(true).start()
+                def output = process.inputStream.getText('UTF-8')
+                process.waitFor()
+                new File(profile, 'retained-paths.txt').text = output
+                def freedByDump = output.readLines().any { it ==~ /Instances of .*: 0/ }
+                if (process.exitValue() != 0 || !freedByDump && !output.contains('static ') && !output.contains('GC root')) {
+                    throw new GradleException("Last world still reachable (${retained}); no holder found, see retained-paths.txt")
+                }
+                if (output.contains('dev.velocore')) {
+                    throw new GradleException("VeloCore keeps a closed world reachable, see ${new File(profile, 'retained-paths.txt')}")
+                }
+                def holders = output.readLines().findAll { it.startsWith('static ') || it.startsWith('GC root') }
+                println("Last closed world kept by other mods until the next world (not VeloCore): ${holders}")
+                dump.delete()
+            }
+        }
+    }
+}
+
+if (serverBench != null) {
+    tasks.named('runServer') {
+        doFirst {
+            serverProfile.mkdirs()
+            if (new File(serverProfile, 'world').exists() || new File(serverProfile, 'server-tick.json').exists()) {
+                throw new GradleException('Server benchmark profile already used. Choose a new -PserverBench=id.')
+            }
+            new File(serverProfile, 'eula.txt').text = 'eula=true\n'
+            copyConfig(serverProfile)
+            new File(serverProfile, 'server.properties').text = '''level-type=minecraft\\:flat
+level-seed=2101202601
+online-mode=false
+server-ip=127.0.0.1
+server-port=25599
+spawn-protection=0
+max-tick-time=-1
+view-distance=8
+simulation-distance=8
+enable-status=false
+motd=VeloCore-Server-Bench
+'''
+            compatJars.each { jar ->
+                new File(serverProfile, 'mods').mkdirs()
+                java.nio.file.Files.copy(jar.toPath(), new File(serverProfile, "mods/${jar.name}").toPath())
+            }
+        }
+        doLast {
+            def result = new File(serverProfile, 'server-tick.json')
+            if (!result.isFile()) throw new GradleException("Missing server benchmark output: " + result)
+            def data = new groovy.json.JsonSlurper().parse(result)
+            if (data.measuredTicks != serverBenchTicks || data.ticks.count != serverBenchTicks ||
+                    data.mechanics.targetChestItems <= 0 || data.mechanics.furnaceIngots <= 0 ||
+                    data.mechanics.movedMobs <= 0 || data.mechanics.pistonTransitions <= 0) {
+                throw new GradleException("Invalid server benchmark mechanics or tick output: " + result)
+            }
+            verifyAudit(data, result)
+            // With third-party mods installed, a probe compares their code with vanilla. Only a difference in code that
+            // belongs to an active VeloCore module fails the run; other differences are recorded in the JSON.
+            def owner = { String kind ->
+                kind == 'pack' ? 'chunkPacking' : kind == 'getInChunk' ? 'poiScan' :
+                        kind in ['BlockCollisions', 'noBlockCollision', 'noCollision', 'collidesWithSuffocatingBlock',
+                                 'findSupportingBlock'] ? 'blockCollision' : null
+            }
+            def foreign = { probe ->
+                if (compatJars.isEmpty() || probe?.mismatchKinds == null) return 0L
+                probe.mismatchKinds.findAll { kind, n ->
+                    def module = owner(kind)
+                    module != null && data.mixinAudit.modules[module] != 'active'
+                }.values().sum(0L)
+            }
+            if (data.collisionProbe != null) data.collisionProbe.mismatches -= foreign(data.collisionProbe)
+            if (data.dataProbe != null) data.dataProbe.mismatches -= foreign(data.dataProbe)
+            if (data.collisionProbe == null || data.collisionProbe.mismatches != 0 || data.collisionProbe.hits <= 0 ||
+                    data.collisionProbe.partialShapesInsideCellNotIntersecting <= 0 || data.collisionProbe.partialShapesOutsideCell <= 0 ||
+                    data.collisionProbe.mutantDifferences <= 0) {
+                throw new GradleException("Collision equivalence probe failed in ${result}: ${data.collisionProbe?.firstMismatchByKind}")
+            }
+            if (data.dataProbe == null || data.dataProbe.mismatches != 0 || data.dataProbe.poiRecords <= 0 ||
+                    data.dataProbe.globalPalettes <= 0) {
+                throw new GradleException("Data equivalence probe failed in ${result}: ${data.dataProbe?.firstMismatchByKind}")
+            }
+        }
+    }
+}
+
+def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def propertiesToExpand = [
+        minecraft_version: minecraft_version,
+        neo_version: neo_version,
+        loader_version_range: loader_version_range,
+        mod_id: mod_id,
+        mod_name: mod_name,
+        mod_license: mod_license,
+        mod_authors: mod_authors,
+        mod_version: mod_version
+    ]
+    inputs.properties propertiesToExpand
+    filteringCharset = 'UTF-8'
+    expand propertiesToExpand
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+sourceSets {
+    metricsCheck {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+def verifyMetrics = tasks.register('verifyMetrics', JavaExec) {
+    classpath = sourceSets.metricsCheck.runtimeClasspath
+    mainClass = 'dev.velocore.StatsCheck'
+}
+tasks.named('check') { dependsOn verifyMetrics }
+def verifyPositions = tasks.register('verifyPositions', JavaExec) {
+    classpath = sourceSets.metricsCheck.runtimeClasspath + sourceSets.main.runtimeClasspath
+    mainClass = 'dev.velocore.PositionsCheck'
+    workingDir = layout.buildDirectory.get().asFile
+}
+tasks.named('check') { dependsOn verifyPositions }
+def verifyChunks = tasks.register('verifyChunks', JavaExec) {
+    classpath = sourceSets.metricsCheck.runtimeClasspath + sourceSets.main.runtimeClasspath
+    mainClass = 'dev.velocore.ChunkChecks'
+    workingDir = layout.buildDirectory.get().asFile
+}
+tasks.named('check') { dependsOn verifyChunks }
+def verifyTicks = tasks.register('verifyTicks', JavaExec) {
+    classpath = sourceSets.metricsCheck.runtimeClasspath + sourceSets.main.runtimeClasspath
+    mainClass = 'dev.velocore.TickChecks'
+    workingDir = layout.buildDirectory.get().asFile
+}
+tasks.named('check') { dependsOn verifyTicks }
+def verifyRender = tasks.register('verifyRender', JavaExec) {
+    classpath = sourceSets.metricsCheck.runtimeClasspath + sourceSets.main.runtimeClasspath
+    mainClass = 'dev.velocore.RenderChecks'
+    workingDir = layout.buildDirectory.get().asFile
+}
+tasks.named('check') { dependsOn verifyRender }
+def verifyConfig = tasks.register('verifyConfig', JavaExec) {
+    classpath = sourceSets.metricsCheck.runtimeClasspath + sourceSets.main.runtimeClasspath
+    mainClass = 'dev.velocore.ConfigChecks'
+    workingDir = layout.buildDirectory.get().asFile
+    args project.projectDir.absolutePath
+}
+tasks.named('check') { dependsOn verifyConfig }
+// Benchmark builds: the probes' vanilla reference classes are copied from the local Minecraft sources at build time
+// (gradle/vanilla-reference.gradle), so the repository holds no Mojang code.
+if (bench != null || serverBench != null) {
+    apply from: 'gradle/vanilla-reference.gradle'
+}

@@ -1,0 +1,101 @@
+### Gradle ###
+.gradle
+build/
+!**/src/**/build/
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/**/out/
+
+.run/
+
+### Eclipse ###
+.apt_generated
+.classpath
+.eclipse/
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/**/bin/
+
+### VS Code ###
+.vscode/
+
+### Operating systems ###
+.DS_Store
+Thumbs.db
+desktop.ini
+
+### Minecraft Modding ###
+run/
+!**/src/**/run/
+**/src/generated/**/.cache/
+repo/
+!**/src/**/repo/
+
+### VeloCore: local data that never goes into the repository ###
+# Gradle and tool caches of dev.bat (when VELOCORE_HOME is not set)
+/.local/
+# Verified backups of every stage and the local release copy (release JARs go to GitHub Releases)
+/backups/
+/release/
+# Raw measurements: JSON with local paths, screenshots, heap analyses. Only the Stage 9 summary is published.
+/results/*
+!/results/stage9/
+/results/stage9/*
+!/results/stage9/perf/
+# Local-only material, including the old verbatim Mojang copy that gradle/vanilla-reference.gradle now replaces
+/local/
+# Machine-specific list of temporary development files
+/CLEANUP.md
+
+# AI assistant files: instructions, local agent settings, session histories and intermediate prompts
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+AGENTS.override.md
+GEMINI.md
+.claude/
+.codex/
+.gemini/
+.cursor/
+.cursorrules
+.cursorignore
+.windsurf/
+.windsurfrules
+.aider*
+.continue/
+.cline/
+.clinerules
+.roo/
+.roomodes
+.github/copilot-instructions.md
+.github/instructions/
+.github/prompts/
+/prompts/
+*.prompt.md
+*.chat.md
+*.transcript.md
+*.jsonl
+
+# Mojang code: the probes' vanilla reference classes are generated at build time and must never be committed
+/src/benchmark/java/dev/velocore/bench/Vanilla*.java
+
+# Third-party mods and shader packs for isolated compatibility runs (see COMPATIBILITY.md); never redistributed
+/compat-mods/*
+!/compat-mods/manifest.csv
+
+# Binary artifacts and diagnostics
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+*.zip
+*.hprof
+*.jfr
+*.log
