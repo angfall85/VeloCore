@@ -1,0 +1,107 @@
+name: Bug report
+description: A crash, an error or a difference from vanilla behavior with VeloCore installed.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. You can write in English or Ukrainian.
+        Before reporting, please check the [known limitations](https://github.com/angfall85/VeloCore/blob/main/LIMITATIONS.md) and whether the problem also happens without VeloCore.
+        Do not paste personal data, access tokens or server passwords: remove them from logs first.
+  - type: input
+    id: velocore-version
+    attributes:
+      label: VeloCore version
+      placeholder: "0.1.0-beta"
+    validations:
+      required: true
+  - type: input
+    id: neoforge-version
+    attributes:
+      label: NeoForge version
+      description: Shown in the launcher profile or at the top of logs/latest.log.
+      placeholder: "21.1.268"
+    validations:
+      required: true
+  - type: input
+    id: java-version
+    attributes:
+      label: Java version
+      placeholder: "21.0.x"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where does it happen?
+      options:
+        - Client (singleplayer)
+        - Client connected to a server
+        - Dedicated server
+        - Both client and server
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11, Ubuntu 24.04, macOS 15, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a new world with ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: without-velocore
+    attributes:
+      label: Does the problem happen without VeloCore?
+      options:
+        - "No, only with VeloCore"
+        - "Yes, also without VeloCore"
+        - "Not checked"
+    validations:
+      required: true
+  - type: textarea
+    id: module
+    attributes:
+      label: Module that causes it (if known)
+      description: |
+        Each module can be switched off in `config/velocore-startup.toml` or on the settings screen (restart required).
+        If switching off one module makes the problem go away, name it here.
+      placeholder: "blockCollision"
+  - type: textarea
+    id: self-check
+    attributes:
+      label: Self-check lines from the log
+      description: Lines that start with `[VeloCore]` in `logs/latest.log`, including `[VeloCore] Self-check`.
+      render: text
+  - type: textarea
+    id: mods
+    attributes:
+      label: Mod list
+      description: All mods in the `mods` folder, with versions if possible (or the modpack name and version).
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or crash report
+      description: |
+        Attach `logs/latest.log` or the file from `crash-reports/` (drag the file into this field), or paste a link to it (for example, mclo.gs).
+    validations:
+      required: true

@@ -1,6 +1,6 @@
 # Відомі обмеження VeloCore 0.1.0-beta
 
-[README](README.md) · [Встановлення](INSTALL.md) · [Сумісність](COMPATIBILITY.md) · [Результати тестування](TEST_REPORT.md)
+[README](README.uk.md) · [Встановлення](INSTALL.md) · [Сумісність](COMPATIBILITY.md) · [Результати тестування](TEST_REPORT.md)
 
 ## Платформа
 

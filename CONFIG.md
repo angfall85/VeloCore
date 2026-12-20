@@ -1,6 +1,6 @@
 # Конфігурація VeloCore (Етап 7)
 
-[README](README.md) · [Результати тестування](TEST_REPORT.md) · [Сумісність](COMPATIBILITY.md) · [Протокол вимірювань](BENCHMARK.md)
+[README](README.uk.md) · [Результати тестування](TEST_REPORT.md) · [Сумісність](COMPATIBILITY.md) · [Протокол вимірювань](BENCHMARK.md)
 
 ## Файл `config/velocore-startup.toml`
 

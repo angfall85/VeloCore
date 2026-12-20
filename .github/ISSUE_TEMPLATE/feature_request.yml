@@ -1,0 +1,46 @@
+name: Suggestion
+description: An idea for a new optimization, a compatibility improvement or a documentation change.
+title: "[Suggestion] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the suggestion. You can write in English or Ukrainian.
+        VeloCore only accepts optimizations that keep vanilla mechanics and graphics unchanged, do not duplicate the work of popular optimization mods, and can be proven equivalent to vanilla code and measured. See the [roadmap](https://github.com/angfall85/VeloCore/blob/main/ROADMAP.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - New optimization
+        - Compatibility with another mod
+        - Configuration or settings screen
+        - Documentation or translation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What is slow, wasteful or hard to use? Where did you notice it (profiler, log, mod combination)?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should VeloCore do? Name the Minecraft classes or methods involved if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Measurements or profiles
+      description: Optional. A Spark or JFR profile, allocation data or benchmark results that show the cost.
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods that already address this
+      description: Optional. Does Sodium, Lithium, ModernFix, FerriteCore, C2ME or another mod already cover this?

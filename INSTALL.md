@@ -1,6 +1,6 @@
 # Встановлення VeloCore 0.1.0-beta
 
-[README](README.md) · [Конфігурація](CONFIG.md) · [Сумісність](COMPATIBILITY.md) · [Відомі обмеження](LIMITATIONS.md)
+[README](README.uk.md) · [Конфігурація](CONFIG.md) · [Сумісність](COMPATIBILITY.md) · [Відомі обмеження](LIMITATIONS.md)
 
 ## Вимоги
 

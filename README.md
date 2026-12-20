@@ -1,133 +1,157 @@
 # VeloCore
 
-**Оптимізація пам’яті, чанків, сутностей і рендерингу для Minecraft 1.21.1 на NeoForge.** Версія `0.1.0-beta`, ліцензія [MIT](LICENSE), автор — Angfall.
+**English** · [Українська](README.uk.md)
 
-VeloCore прибирає зайві тимчасові об’єкти в гарячих місцях гри: генерації чанків, тіках сутностей, колізіях і рендерингу. Ванільні механіки, генерація світу й графіка не змінюються: кожну оптимізацію перевірено пробами проти оригінального коду Minecraft. Кожен з 11 модулів вмикається й вимикається окремо. Модулі, які вже покривають Sodium, Lithium, ModernFix, Iris, C2ME чи Moonrise, VeloCore пропускає автоматично, тож мод можна ставити поряд з ними.
+**Memory, chunk, entity and rendering optimizations for Minecraft 1.21.1 on NeoForge.** Version `0.1.0-beta`, [MIT](LICENSE) license, by Angfall. [Release notes](RELEASE_NOTES.md).
 
-> **Статус:** бета-версія для тестування. Перевірено на NeoForge 21.1.268 (Windows 11, Java 21). [Відомі обмеження](LIMITATIONS.md).
+VeloCore removes avoidable temporary objects from hot paths of the game: chunk generation, entity ticking, collisions and rendering. Vanilla mechanics, world generation and graphics stay the same: every optimization is checked by probes against the original Minecraft code. Each of the 11 modules can be switched off on its own. Modules already covered by Sodium, Lithium, ModernFix, Iris, C2ME or Moonrise are skipped automatically, so VeloCore can be installed next to them.
 
-## Модулі
+> **Status:** beta for testing. See the [known limitations](#known-limitations).
 
-| Модуль | Сторона | Що робить | Автоматично пропускається поряд з |
+## Requirements
+
+| | Version |
+| --- | --- |
+| Minecraft | **1.21.1** (this version only) |
+| Java | **21** |
+| NeoForge | **21.1.268 or newer from the 21.1.x line** (declared dependency: `[21.1.268, 21.2)`) |
+
+Full testing (benchmarks, equivalence probes, compatibility, install and removal) was done on NeoForge **21.1.268** on Windows 11. The game will load VeloCore on newer 21.1.x builds, but they have not been tested separately. If a module fails to apply on a newer build, the Mixin self-check that runs on every launch reports it.
+
+## Modules
+
+| Module | Side | What it does | Skipped automatically next to |
 | --- | --- | --- | --- |
-| `sectionPositions` | клієнт | Таблиця координат секцій замість нового `SectionPos` на кожну секцію кожного кадру ([деталі](MEMORY.md)) | Sodium, Embeddium |
-| `chunkPacking` | обидві | Швидке пакування однорідних секцій і буфер на потік у `PalettedContainer.pack` ([деталі](CHUNKS.md)) | Lithium |
-| `surfaceContext` | обидві | Повторно використовуваний лінивий постачальник біома в `SurfaceRules$Context` | ModernFix, C2ME |
-| `aquiferScratch` | обидві | Повторне використання `MutableDouble` у водоносних шарах | C2ME |
-| `climateLookup` | обидві | Буфери на потік і плоскі межі в пошуку біома `Climate$RTree` | ModernFix |
-| `brainTick` | обидві | Плоскі масиви поведінок у `Brain` і цикли без стрімів у `GateBehavior` ([деталі](ENTITIES.md)) | Lithium |
-| `poiScan` | обидві | Обхід секцій без упаковки чисел у `PoiManager.getInChunk` | Lithium |
-| `blockCollision` | обидві | Швидкі шляхи колізій без алокацій і точне відсікання блоків, що не можуть перетнути бокс | Lithium, Moonrise |
-| `skyColor` | клієнт | Бітово точне змішування кольору неба й туману без проміжних векторів ([деталі](RENDERING.md)) | Sodium, Embeddium |
-| `shaderSamplers` | клієнт | Сталі імена семплерів замість конкатенації рядків на кожен виклик малювання | Embeddium, Iris, Oculus |
-| `modelVariants` | клієнт | Вибір зваженої моделі без `Optional`, ітератора й лямбди (те саме споживання випадкових чисел) | Sodium, Embeddium |
+| `sectionPositions` | client | A section coordinate table instead of a new `SectionPos` for every section in every frame ([details, UA](MEMORY.md)) | Sodium, Embeddium |
+| `chunkPacking` | both | Fast packing of single-value sections and a per-thread buffer in `PalettedContainer.pack` ([details, UA](CHUNKS.md)) | Lithium |
+| `surfaceContext` | both | A reusable lazy biome supplier in `SurfaceRules$Context` | ModernFix, C2ME |
+| `aquiferScratch` | both | Reuses a `MutableDouble` in aquifer generation | C2ME |
+| `climateLookup` | both | Per-thread buffers and flat bounds in the `Climate$RTree` biome lookup | ModernFix |
+| `brainTick` | both | Flat behavior arrays in `Brain` and stream-free loops in `GateBehavior` ([details, UA](ENTITIES.md)) | Lithium |
+| `poiScan` | both | Section iteration without boxing in `PoiManager.getInChunk` | Lithium |
+| `blockCollision` | both | Allocation-free collision fast paths and exact culling of blocks that cannot intersect the box | Lithium, Moonrise |
+| `skyColor` | client | Bit-exact sky and fog color blending without intermediate vectors ([details, UA](RENDERING.md)) | Sodium, Embeddium |
+| `shaderSamplers` | client | Constant sampler names instead of string concatenation on every draw call | Embeddium, Iris, Oculus |
+| `modelVariants` | client | Weighted model selection without `Optional`, iterator and lambda (same random number consumption) | Sodium, Embeddium |
 
-Під час кожного запуску самоперевірка підтверджує, що кожен вибраний Mixin застосовано і всі його обробники присутні у фінальному байткоді. Результат видно в журналі (`[VeloCore] Self-check …`) і на екрані налаштувань.
+On every launch a self-check confirms that each selected Mixin was applied and that all of its handlers are present in the final bytecode. The result is written to the log (`[VeloCore] Self-check …`) and shown on the settings screen.
 
-## Підтверджені результати
+## Measured results
 
-Підсумкове порівняння Етапу 9: по 4 прогони кожної конфігурації в чергуванні ABCD → DCBA → BADC → CDAB, кожен прогін — новий профіль і новий світ. Значення — середнє з 4 прогонів; `*` — різниця більша за дві стандартні похибки. Повні таблиці, умови й розкид — у [звіті](TEST_REPORT.md), розділ 9.4.
+Final Stage 9 comparison: 4 runs of each configuration, interleaved as ABCD → DCBA → BADC → CDAB, every run with a fresh profile and a fresh world. Values are means of 4 runs; `*` marks a difference larger than two standard errors. Full tables, conditions and spread are in the [test report](TEST_REPORT.md), section 9.4 (in Ukrainian; the raw data is in [`results/stage9/perf/`](results/stage9/perf/)).
 
-**Без інших модів** (VeloCore проти NeoForge з вимкненими модулями VeloCore):
+**Without other mods** (VeloCore vs. NeoForge with VeloCore's modules switched off):
 
-| Показник | Клієнт | Виділений сервер |
+| Metric | Client | Dedicated server |
 | --- | --- | --- |
-| Тимчасові алокації | **−54%*** (усі потоки), рендер-потік −54%* | серверний потік **−31%*** |
-| Паузи збирача сміття | **−56%*** | **−43%*** |
-| Перебудова секцій | −13%* | — |
-| Генерація чанка | −5%* | — |
-| MSPT стрес-сцени | — | −8%* |
-| 1% найгірших кадрів | +17%* | — |
-| Середній FPS | без змін (−0,6%) | — |
+| Temporary allocations | **−54%*** (all threads), render thread −54%* | server thread **−31%*** |
+| Garbage collection pauses | **−56%*** | **−43%*** |
+| Section rebuild time | −13%* | — |
+| Chunk generation time | −5%* | — |
+| Stress scene MSPT | — | −8%* |
+| 1% low FPS | +17%* | — |
+| Average FPS | unchanged (−0.6%) | — |
 
-**Поряд з популярними оптимізаційними модами** (Sodium, Lithium, FerriteCore, ModernFix, ImmediatelyFast, Entity Culling на клієнті; Lithium, FerriteCore, ModernFix на сервері): активними лишаються 2 клієнтські модулі й 1 серверний. Алокації рендер-потоку −12%*, усі алокації клієнта −9%*, FPS без змін. На сервері різниці немає: VeloCore не дублює оптимізації Lithium і ModernFix.
+**Next to popular optimization mods** (Sodium, Lithium, FerriteCore, ModernFix, ImmediatelyFast, Entity Culling on the client; Lithium, FerriteCore, ModernFix on the server): 2 client modules and 1 server module stay active. Render thread allocations −12%*, total client allocations −9%*, FPS unchanged. On the server there is no measurable difference: VeloCore does not duplicate what Lithium and ModernFix already do.
 
-**Еквівалентність:**
+**Equivalence:**
 
-- Проби проти ванільного коду дають 0 розбіжностей: 51 204 перетини колізій, 16 000 запитів колізій, 8 112 контейнерів палітр, усі запити точок інтересу. Контрольний мутант доводить, що проба помічає навмисну помилку.
-- SHA-256 чанків етапу `SURFACE` збігається з ванільним еталоном.
-- Ферми, печі, воронки й поршні в стрес-сцені дають ті самі результати.
+- Probes against vanilla code report 0 differences: 51,204 collision intersections, 16,000 collision queries, 8,112 palette containers, all point-of-interest queries. A deliberately broken control variant proves that the probe detects errors.
+- SHA-256 digests of chunks generated up to the `SURFACE` stage match the vanilla reference.
+- The stress scene mechanics (furnaces, hoppers, pistons, mob movement) give the same results as without VeloCore, with the same natural variation (199–200 piston transitions in every configuration).
 
-Вимірювання — на одному ноутбуці (Intel i5-12450HX, 16 ГБ, RTX 3050 Laptop). Головний ефект — менше алокацій і пауз GC; різниці FPS і MSPT у кілька відсотків варто перевіряти на інших машинах.
+All measurements come from one laptop (Intel i5-12450HX, 16 GB, RTX 3050 Laptop), 4 runs per configuration. The main effect is fewer allocations and shorter GC pauses; FPS and MSPT differences of a few percent should be confirmed on other machines.
 
-## Сумісність
+## Compatibility
 
-Перевірено 23 оптимізаційні та 22 контентні моди (окремо й у стеках), шейдери Complementary Reimagined і BSL через Iris, а також 16 сценаріїв справжніх інсталяцій клієнт ↔ сервер з офіційного інсталятора NeoForge. Mixin-и двох модпаків (268 і 75 модів) перевірено статичним аналізом. Повна матриця — у [COMPATIBILITY.md](COMPATIBILITY.md).
+Tested with 23 optimization mods and 22 content mods (alone and in stacks), the Complementary Reimagined and BSL shaders through Iris, and 16 real client ↔ server installations made with the official NeoForge installer. The Mixins of two modpacks (268 and 75 mods) were checked by static analysis. Full matrix: [COMPATIBILITY.md](COMPATIBILITY.md) (in Ukrainian).
 
-- Мод потрібен на кожній стороні, де ви хочете його оптимізації. Сервер з VeloCore приймає клієнтів без нього, і навпаки.
-- Збережені світи сумісні в обидва боки: VeloCore можна додати в наявний світ і прибрати з нього ([INSTALL.md](INSTALL.md)).
+- Install the mod on each side where you want its optimizations. A server with VeloCore accepts clients without it, and the other way round.
+- Saved worlds stay compatible both ways: VeloCore can be added to an existing world and removed from it.
 
-## Встановлення
+## Installation
 
-1. Встановіть NeoForge 21.1.268 або новіший з гілки 21.1 для Minecraft 1.21.1.
-2. Покладіть `velocore-0.1.0-beta.jar` у теку `mods`.
-3. За потреби вимкніть окремі модулі: список модів → VeloCore → «Налаштування», або файл `config/velocore-startup.toml` ([CONFIG.md](CONFIG.md)). Зміни діють після перезапуску.
+1. Install NeoForge 21.1.268 or newer from the 21.1.x line for Minecraft 1.21.1 (Java 21).
+2. Put `velocore-0.1.0-beta.jar` into the `mods` folder.
+3. Optionally switch off individual modules: Mods list → VeloCore → Config, or the file `config/velocore-startup.toml`. Changes take effect after a restart.
 
-Детальніше про клієнт, виділений сервер, видалення й приватність — у [INSTALL.md](INSTALL.md).
+More about the client, the dedicated server, removal and privacy: [INSTALL.md](INSTALL.md) (in Ukrainian).
 
-**Приватність.** VeloCore не виконує мережевих запитів, не збирає даних і не змінює налаштувань системи. Байткод JAR перевірено на мережеві виклики, запуск процесів, рефлексію й запис файлів ([звіт](TEST_REPORT.md), розділ 9.2). Записувач вимірювань для розробників вимкнено за замовчуванням: він вмикається лише аргументом `-Dvelocore.metrics=true`.
+**Privacy.** VeloCore makes no network requests, collects no data and changes no system settings. The JAR bytecode was checked for network calls, process launches, reflection and file writes ([test report](TEST_REPORT.md), section 9.2). The developer measurement recorder is off by default and only starts with the `-Dvelocore.metrics=true` JVM argument.
 
-## Відомі обмеження
+## Known limitations
 
-- Лише Minecraft 1.21.1 і NeoForge 21.1; Fabric, Quilt і Forge не підтримуються.
-- З кожним стороннім модом перевірено одну версію. Якщо нова версія іншого мода змінить ті самі методи, самоперевірка покаже модуль як «Помилка». Тоді його слід вимкнути.
-- Кілька модулів замінюють ванільний метод цілком; ін’єкції невідомих модів у середину цих методів тоді не виконуються.
-- Поряд із Sodium, Lithium і ModernFix користь невелика: більшість модулів пропускається.
-- Після видалення VeloCore NeoForge один раз пише в журнал попередження про відсутній мод. Для світу воно нічого не означає.
+- Minecraft 1.21.1 and NeoForge 21.1.x only; Fabric, Quilt and Forge are not supported. Full testing was done on NeoForge 21.1.268.
+- One version of each third-party mod was tested. If a newer version of another mod changes the same methods, the self-check reports the module as failed (`FAILED`); switch that module off.
+- Some modules replace a vanilla method completely; injections by unknown mods into the middle of those methods then do not run.
+- Next to Sodium, Lithium and ModernFix the benefit is small, because most modules are skipped.
+- All measurements were made on one Windows 11 laptop; Linux and macOS were not tested. The dedicated server was tested with one connected player.
+- After VeloCore is removed, NeoForge logs a one-time warning about the missing mod. It has no effect on the world.
 
-Повний перелік — у [LIMITATIONS.md](LIMITATIONS.md).
+Full list: [LIMITATIONS.md](LIMITATIONS.md) (in Ukrainian).
 
-## Підготовка середовища й збірка
+## Building from source
 
-Потрібен 64-бітний JDK 21. `JAVA_HOME` задавайте лише в поточному сеансі PowerShell; системні налаштування змінювати не потрібно.
+A 64-bit JDK 21 is required. Set `JAVA_HOME` for the current PowerShell session only; no system settings need to change.
 
 ```powershell
-$env:JAVA_HOME = '<шлях до JDK 21>'
+$env:JAVA_HOME = '<path to JDK 21>'
 .\dev.bat build
 ```
 
-- `dev.bat` запускає Gradle Wrapper 9.2.1 і тримає всі кеші Gradle й NeoForm у `.local/` (або в `%VELOCORE_HOME%`, якщо його задано). Перший запуск завантажує Minecraft, NeoForge і залежності; далі можна збирати з `--offline`.
-- Якщо `dev.bat` повідомляє, що `gradlew.bat` не знайдено, приберіть змінну `NoDefaultCurrentDirectoryInExePath` для поточного сеансу: `Remove-Item Env:NoDefaultCurrentDirectoryInExePath`.
-- `build` виконує також офлайн-перевірки: `verifyMetrics`, `verifyPositions`, `verifyChunks`, `verifyTicks`, `verifyRender`, `verifyConfig`.
-- Готовий JAR з’являється в `build/libs/velocore-0.1.0-beta.jar`.
+- `dev.bat` runs Gradle Wrapper 9.2.1 and keeps all Gradle and NeoForm caches in `.local/` (or in `%VELOCORE_HOME%` if set). The first run downloads Minecraft, NeoForge and dependencies; later builds can use `--offline`.
+- If `dev.bat` reports that `gradlew.bat` was not found, remove the `NoDefaultCurrentDirectoryInExePath` variable for the current session: `Remove-Item Env:NoDefaultCurrentDirectoryInExePath`.
+- `build` also runs offline checks: `verifyMetrics`, `verifyPositions`, `verifyChunks`, `verifyTicks`, `verifyRender`, `verifyConfig`.
+- The JAR is written to `build/libs/velocore-0.1.0-beta.jar`. A clean checkout of this repository builds a JAR byte-identical to the released one.
 
-## Тестування й бенчмарки
+## Testing and benchmarks
 
-| Команда | Що відбувається |
+| Command | What it does |
 | --- | --- |
-| `.\dev.bat runClient` | Звичайний клієнт розробки в `run/client/` |
-| `.\dev.bat runClient -Pbench=<id>` | Автоматичний бенчмарк клієнта в новому світі `run/bench-<id>/` |
-| `.\dev.bat runServer -PserverBench=<id>` | Стрес-бенчмарк виділеного сервера з пробами еквівалентності колізій і даних |
-| `.\dev.bat runClient -Pbench=<id> -PcompatMods=sodium,iris` | Бенчмарк разом з іншими модами з `compat-mods/` на неперекомпільованій грі |
-| `.\dev.bat runClient -Pbench=<id> -PconfigFile=tests/config/all-off.toml -PexpectDisabled=…` | Те саме з вимкненими модулями (контрольний прогін) |
+| `.\dev.bat runClient` | Regular development client in `run/client/` |
+| `.\dev.bat runClient -Pbench=<id>` | Automated client benchmark in a fresh world `run/bench-<id>/` |
+| `.\dev.bat runServer -PserverBench=<id>` | Dedicated server stress benchmark with collision and data equivalence probes |
+| `.\dev.bat runClient -Pbench=<id> -PcompatMods=sodium,iris` | Benchmark together with other mods from `compat-mods/` on the non-recompiled game |
+| `.\dev.bat runClient -Pbench=<id> -PconfigFile=tests/config/all-off.toml -PexpectDisabled=…` | The same with all modules switched off (control run) |
 
-Для кожного прогону потрібен новий ідентифікатор. Наявні профілі захищено від повторного використання. Тестовий код компілюється лише з `-Pbench` або `-PserverBench` і не входить до випускного JAR. Протокол вимірювань, формули й параметри — у [BENCHMARK.md](BENCHMARK.md).
+Every run needs a new id; existing profiles are protected from reuse. Benchmark code is compiled only with `-Pbench` or `-PserverBench` and is not part of the release JAR. Measurement protocol, formulas and parameters: [BENCHMARK.md](BENCHMARK.md) (in Ukrainian).
 
-**Ванільні еталони проб.** Репозиторій не містить коду Mojang. Ванільні алгоритми, з якими проби порівнюють VeloCore, копіює під час тестової збірки `gradle/vanilla-reference.gradle` з декомпільованих джерел Minecraft, які NeoForge створює локально. Прогони з `-PcompatMods` використовують джерела звичайної збірки, тож спершу виконайте `.\dev.bat build`.
+**Vanilla reference for the probes.** The repository contains no Mojang code. The vanilla algorithms that the probes compare VeloCore against are copied at benchmark build time by `gradle/vanilla-reference.gradle` from the decompiled Minecraft sources that NeoForge creates locally. Runs with `-PcompatMods` use the sources of a regular build, so run `.\dev.bat build` first.
 
-## Структура репозиторію
+## Repository layout
 
-| Шлях | Призначення |
+| Path | Contents |
 | --- | --- |
-| `src/main/` | Код мода: модулі, Mixin-и, конфігурація, екран налаштувань, самоперевірка, записувач вимірювань |
-| `src/benchmark/` | Сценарії бенчмарків і проби еквівалентності (лише тестові збірки) |
-| `src/metricsCheck/` | Офлайн-перевірки, що входять до `build` |
-| `gradle/vanilla-reference.gradle` | Генератор ванільних еталонів проб |
-| `tests/` | Тестові файли конфігурації та ванільний еталон чанків `SURFACE` |
-| `tools/` | Аналіз JSON, JFR і знімків купи, статичний аналіз Mixin-ів інших модів, порівняння світів; скрипти справжніх інсталяцій (`tools/stage8`, `tools/stage9`) |
-| `compat-mods/manifest.csv` | Версії, джерела й контрольні суми сторонніх модів для тестів сумісності (самі JAR не поширюються) |
-| `results/stage9/perf/` | Сирі дані підсумкового порівняння Етапу 9 |
+| `src/main/` | Mod code: modules, Mixins, configuration, settings screen, self-check, measurement recorder |
+| `src/benchmark/` | Benchmark scenarios and equivalence probes (benchmark builds only) |
+| `src/metricsCheck/` | Offline checks run by `build` |
+| `gradle/vanilla-reference.gradle` | Generator of the probes' vanilla reference classes |
+| `tests/` | Test configuration files and the vanilla `SURFACE` chunk reference |
+| `tools/` | Analysis of JSON, JFR and heap dumps, static analysis of other mods' Mixins, world comparison; real installation scripts (`tools/stage8`, `tools/stage9`) |
+| `compat-mods/manifest.csv` | Versions, sources and checksums of the third-party mods used for compatibility tests (the JARs themselves are not distributed) |
+| `results/stage9/perf/` | Raw data of the final Stage 9 comparison |
+| `.github/ISSUE_TEMPLATE/` | Bug report and feature request templates |
 
-Сирі дані попередніх етапів (JSON прогонів, скріншоти, аналізи купи) містять локальні шляхи тестової машини, тому до репозиторію не входять. Посилання на `results/` у звітах етапів працюють лише в локальній копії; усі підсумкові цифри наведено в самих звітах.
+Raw data of earlier stages (run JSON, screenshots, heap analyses) contains local paths of the test machine and is not part of the repository. Links to `results/` in the stage reports only work in the local copy; all summary figures are given in the reports themselves.
 
-## Документація
+## Documentation
 
-[Встановлення](INSTALL.md) · [Обмеження](LIMITATIONS.md) · [Сумісність](COMPATIBILITY.md) · [Конфігурація](CONFIG.md) · [Результати тестування](TEST_REPORT.md) · [Протокол вимірювань](BENCHMARK.md) · [Пам’ять](MEMORY.md) · [Чанки](CHUNKS.md) · [Сутності й тіки](ENTITIES.md) · [Рендеринг](RENDERING.md) · [Журнал змін](CHANGELOG.md) · [Дорожня карта](ROADMAP.md) · [Завдання](TODO.md)
+The detailed project documentation is in Ukrainian.
 
-## Ліцензія
+[Release notes](RELEASE_NOTES.md) · [Installation](INSTALL.md) · [Limitations](LIMITATIONS.md) · [Compatibility](COMPATIBILITY.md) · [Configuration](CONFIG.md) · [Test report](TEST_REPORT.md) · [Measurement protocol](BENCHMARK.md) · [Memory](MEMORY.md) · [Chunks](CHUNKS.md) · [Entities and ticks](ENTITIES.md) · [Rendering](RENDERING.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Tasks](TODO.md)
 
-- **Код VeloCore** поширюється за ліцензією [MIT](LICENSE), © 2026 Angfall. Текст ліцензії входить і до JAR (`LICENSE_velocore`).
-- Файли шаблону [офіційного MDK NeoForge 1.21.1](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle/tree/6440947d1b46d8eab8a29258ab3be4d3bbf43caf) — [MIT NeoForged](TEMPLATE_LICENSE.txt); Gradle Wrapper — Apache-2.0.
-- JAR не містить сторонніх бібліотек і коду Minecraft. Minecraft (EULA Mojang), NeoForge (LGPL-2.1), Mixin і MixinExtras (MIT) та інші бібліотеки надає сама гра під час запуску ([перелік](TEST_REPORT.md), розділ 9.6).
+## Bug reports and suggestions
 
-Minecraft — торговельна марка Mojang AB. VeloCore — неофіційний мод, не пов’язаний з Mojang чи Microsoft.
+Please use the templates in [Issues](https://github.com/angfall85/VeloCore/issues/new/choose). For a bug, attach `logs/latest.log` (or the file from `crash-reports/`), your mod list and the `[VeloCore] Self-check` lines from the log. Reports in English or Ukrainian are welcome.
+
+## Use of AI
+
+VeloCore was developed with substantial help from AI coding assistants. A large part of the code, tests, benchmark scenarios and documentation was produced with their help under the direction of the author, who set the tasks, made the decisions and reviewed the results. No optimization was accepted without verification: equivalence is confirmed by probes against vanilla code and the effect by paired ABBA measurements described in the [test report](TEST_REPORT.md). The code and the results are open to independent review.
+
+## License
+
+- **VeloCore code** is licensed under the [MIT License](LICENSE), © 2026 Angfall. The license text is also included in the JAR (`LICENSE_velocore`).
+- Template files of the [official NeoForge 1.21.1 MDK](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle/tree/6440947d1b46d8eab8a29258ab3be4d3bbf43caf) — [NeoForged MIT](TEMPLATE_LICENSE.txt); Gradle Wrapper — Apache-2.0.
+- The JAR contains no third-party libraries and no Minecraft code. Minecraft (Mojang EULA), NeoForge (LGPL-2.1), Mixin and MixinExtras (MIT) and the other libraries are provided by the game at runtime ([list](TEST_REPORT.md), section 9.6).
+
+Minecraft is a trademark of Mojang AB. VeloCore is an unofficial mod and is not affiliated with Mojang or Microsoft.
