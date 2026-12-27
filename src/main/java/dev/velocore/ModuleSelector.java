@@ -38,6 +38,15 @@ public final class ModuleSelector implements IMixinConfigPlugin {
             new Module("surfaceContext", "chunks", false, List.of("SurfaceRulesContextMixin"), List.of("modernfix", "c2me")),
             new Module("aquiferScratch", "chunks", false, List.of("NoiseBasedAquiferMixin"), List.of("c2me")),
             new Module("climateLookup", "chunks", false, List.of("ClimateRTreeMixin", "ClimateRTreeNodeMixin"), List.of("modernfix")),
+            // The iterators of these two methods: ModernFix (perf.worldgen_allocation), Noisium and C2ME overwrite them too.
+            new Module("materialRules", "chunks", false, List.of("MaterialRuleListMixin"), List.of("modernfix", "noisium", "c2me")),
+            new Module("surfaceSequence", "chunks", false, List.of("SequenceRuleMixin"), List.of("modernfix", "c2me")),
+            new Module("jigsawJoints", "chunks", false, List.of("JigsawJointTypeMixin"), List.of()),
+            new Module("noiseBuffers", "chunks", false, List.of("DensityAp2Mixin"), List.of("c2me")),
+            new Module("noiseWrap", "chunks", false, List.of("NoiseChunkWrapMixin"), List.of()),
+            new Module("aquiferSearch", "chunks", false, List.of("AquiferSearchMixin"), List.of("c2me")),
+            new Module("beardifierBounds", "chunks", false, List.of("BeardifierMixin"), List.of("c2me")),
+            new Module("blockCounts", "chunks", false, List.of("PalettedContainerCountMixin"), List.of("lithium", "moonrise")),
             new Module("brainTick", "entities", false, List.of("BrainMixin", "GateBehaviorMixin", "ShufflingListAccessor"), List.of("lithium")),
             new Module("poiScan", "entities", false, List.of("PoiManagerMixin"), List.of("lithium")),
             // Moonrise (collisions.LevelMixin) gives Level its own noCollision, findSupportingBlock and

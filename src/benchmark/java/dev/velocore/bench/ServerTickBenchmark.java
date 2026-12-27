@@ -350,6 +350,7 @@ public final class ServerTickBenchmark {
 
         var modules = new LinkedHashMap<String, Boolean>();
         for (String name : List.of("sectionPositions", "chunkPacking", "surfaceContext", "aquiferScratch", "climateLookup",
+                "materialRules", "surfaceSequence", "jigsawJoints", "noiseBuffers", "noiseWrap", "aquiferSearch", "beardifierBounds", "blockCounts",
                 "brainTick", "poiScan", "blockCollision")) {
             modules.put(name, ModuleSelector.isModuleEnabled(name));
         }
@@ -398,6 +399,7 @@ public final class ServerTickBenchmark {
         long probeStart = System.nanoTime();
         report.put("collisionProbe", new CollisionProbe(level, 96, baseY + 16, 96).run(contexts, 4000));
         report.put("dataProbe", new DataProbe(level).run(-2, -2, 10, 10));
+        report.put("brainProbe", new BrainProbe(level).run(400));
         report.put("probeMs", (System.nanoTime() - probeStart) / 1e6);
 
         try {

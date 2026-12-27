@@ -18,7 +18,9 @@ import java.util.zip.InflaterInputStream;
 /**
  * Compares the saved chunks of two worlds block by block (Anvil region files, no Minecraft classes needed).
  * Every section is decoded to its 4096 block states and 64 biomes, so palette order does not matter.
- * Usage: java tools/RegionCompare.java worldA/region worldB/region [statusFilter]
+ * Usage: java tools/RegionCompare.java worldA/region worldB/region [statusFilter [sameNeighbours]]
+ * sameNeighbours: only chunks whose 8 neighbours are decorated (features or later) at the same places in both worlds,
+ * because the decoration of a chunk also writes into its neighbours.
  * Prints chunk counts, equal and different chunks, differing blocks and the most frequent block differences.
  * Exit code 0 always; the caller judges the numbers.
  */
@@ -29,6 +31,9 @@ public final class RegionCompare {
         Path a = Path.of(args[0]);
         Path b = Path.of(args[1]);
         String statusFilter = args.length > 2 ? args[2] : null;
+        boolean sameNeighbours = args.length > 3 && args[3].equals("sameNeighbours");
+        java.util.Set<Long> decoratedA = sameNeighbours ? decorated(a) : java.util.Set.of();
+        java.util.Set<Long> decoratedB = sameNeighbours ? decorated(b) : java.util.Set.of();
         Map<Long, Chunk> chunksA = new HashMap<>();
         Map<Long, Chunk> chunksB = new HashMap<>();
         long totalA = 0;
@@ -59,6 +64,7 @@ public final class RegionCompare {
                     statuses.merge(ca.status(), 1L, Long::sum);
                     if (cb == null) continue;
                     if (statusFilter != null && !(statusFilter.equals(ca.status()) && statusFilter.equals(cb.status()))) continue;
+                    if (sameNeighbours && !sameNeighbours(e.getKey(), decoratedA, decoratedB)) continue;
                     both++;
                     boolean same = true;
                     if (!ca.status().equals(cb.status())) { statusDiff++; same = false; }
@@ -120,6 +126,32 @@ public final class RegionCompare {
         pairs.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(15)
                 .forEach(p -> System.out.println("  " + p.getValue() + "  " + p.getKey()));
         examples.forEach(x -> System.out.println("  " + x));
+    }
+
+    private static java.util.Set<Long> decorated(Path dir) throws IOException {
+        java.util.Set<String> before = java.util.Set.of("minecraft:empty", "minecraft:structure_starts", "minecraft:structure_references",
+                "minecraft:biomes", "minecraft:noise", "minecraft:surface", "minecraft:carvers");
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        try (var files = Files.list(dir)) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".mca")).toList()) {
+                Map<Long, Chunk> chunks = new HashMap<>();
+                read(f, chunks);
+                chunks.forEach((k, c) -> { if (!before.contains(c.status())) out.add(k); });
+            }
+        }
+        return out;
+    }
+
+    private static boolean sameNeighbours(long key, java.util.Set<Long> a, java.util.Set<Long> b) {
+        int x = (int) (key >> 32);
+        int z = (int) key;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                long k = ((long) (x + dx) << 32) | ((z + dz) & 0xFFFFFFFFL);
+                if (a.contains(k) != b.contains(k)) return false;
+            }
+        }
+        return true;
     }
 
     private static boolean sameArrays(Map<Integer, String[]> x, Map<Integer, String[]> y) {

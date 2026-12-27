@@ -35,7 +35,7 @@ public final class Benchmark {
     private static final String WORLD = "VeloCore-Test";
     private static final long SEED = 2101202601L;
     private static final long SECOND = 1_000_000_000L;
-    private enum State { MENU, SCREEN, BUSY, LOADING, POSITION, WARMUP, RECORD, REBUILD, CHUNKS, COLLECT, DONE }
+    private enum State { MENU, SCREEN, BUSY, LOADING, POSITION, WARMUP, RECORD, ARRIVE, REBUILD, CHUNKS, COLLECT, DONE }
 
     private final ChunkProbe chunks = new ChunkProbe();
     private final RenderProbe render = new RenderProbe();
@@ -54,6 +54,8 @@ public final class Benchmark {
     private CompletableFuture<List<ChunkProbe.Request>> requests;
     private final ScreenProbe screenProbe = Boolean.getBoolean("velocore.screenProbe") ? new ScreenProbe() : null;
     private Map<String, Object> screenResult;
+    private final double speed = Double.parseDouble(System.getProperty("velocore.fly", "0"));
+    private final Flight flight = speed > 0 ? new Flight(speed) : null;
 
     public Benchmark() {
         // The test JAR (benchJar) is inert in a real client unless a probe is requested.
@@ -67,6 +69,10 @@ public final class Benchmark {
         }
         NeoForge.EVENT_BUS.addListener(this::frame);
         NeoForge.EVENT_BUS.addListener(chunks::loaded);
+        if (flight != null) {
+            NeoForge.EVENT_BUS.addListener(flight::chunk);
+            NeoForge.EVENT_BUS.addListener(flight::tick);
+        }
     }
 
     private void frame(RenderFrameEvent.Post event) {
@@ -121,7 +127,9 @@ public final class Benchmark {
                     var world = server.overworld();
                     world.setDayTime(6000);
                     world.setWeatherParameters(60000, 0, false, false);
-                    server.getPlayerList().getPlayer(id).teleportTo(world, 8.5, 176, 8.5, 0, 30);
+                    var player = server.getPlayerList().getPlayer(id);
+                    if (flight == null) player.teleportTo(world, 8.5, 176, 8.5, 0, 30);
+                    else player.teleportTo(world, 8.5, Flight.Y, flight.lane(), Flight.YAW, Flight.PITCH);
                 });
                 state = State.POSITION;
             }
@@ -141,11 +149,12 @@ public final class Benchmark {
                 lifetime.begin(mc);
                 frames = 0;
                 start = now;
+                if (flight != null) flight.begin(mc);
                 if (meter != null) meter.start(now);
                 state = State.RECORD;
             }
             case RECORD -> {
-                if (mc.screen != null || mc.getOverlay() != null || !positioned(mc) || mc.isPaused()) {
+                if (mc.screen != null || mc.getOverlay() != null || !(flight == null ? positioned(mc) : flight.onCourse(mc)) || mc.isPaused()) {
                     throw new IllegalStateException("Interrupted measurement");
                 }
                 frames++;
@@ -154,6 +163,7 @@ public final class Benchmark {
                 var allocation = lifetime.end();
                 validate(mc);
                 report = meter == null ? new LinkedHashMap<>() : meter.finish();
+                if (flight != null) flight.end(mc, now);
                 report.put("scenario", scenario());
                 report.put("allocation", allocation);
                 report.put("visit", visit);
@@ -164,6 +174,14 @@ public final class Benchmark {
                 modules.put("surfaceContext", ModuleSelector.isModuleEnabled("surfaceContext"));
                 modules.put("aquiferScratch", ModuleSelector.isModuleEnabled("aquiferScratch"));
                 modules.put("climateLookup", ModuleSelector.isModuleEnabled("climateLookup"));
+                modules.put("materialRules", ModuleSelector.isModuleEnabled("materialRules"));
+                modules.put("surfaceSequence", ModuleSelector.isModuleEnabled("surfaceSequence"));
+                modules.put("jigsawJoints", ModuleSelector.isModuleEnabled("jigsawJoints"));
+                modules.put("noiseBuffers", ModuleSelector.isModuleEnabled("noiseBuffers"));
+                modules.put("noiseWrap", ModuleSelector.isModuleEnabled("noiseWrap"));
+                modules.put("aquiferSearch", ModuleSelector.isModuleEnabled("aquiferSearch"));
+                modules.put("beardifierBounds", ModuleSelector.isModuleEnabled("beardifierBounds"));
+                modules.put("blockCounts", ModuleSelector.isModuleEnabled("blockCounts"));
                 modules.put("brainTick", ModuleSelector.isModuleEnabled("brainTick"));
                 modules.put("poiScan", ModuleSelector.isModuleEnabled("poiScan"));
                 modules.put("blockCollision", ModuleSelector.isModuleEnabled("blockCollision"));
@@ -190,8 +208,19 @@ public final class Benchmark {
                         "graphics", mc.options.graphicsMode().get().name(), "vsync", mc.options.enableVsync().get(),
                         "maxFps", mc.options.framerateLimit().get(), "fov", mc.options.fov().get()));
                 report.put("blendCheck", render.checkBlend(mc, start));
+                if (flight != null) {
+                    state = State.ARRIVE;
+                    return;
+                }
                 state = State.REBUILD;
                 LogUtils.getLogger().info("VeloCore benchmark window complete. Rebuilding all sections.");
+                render.beginRebuild(mc, now);
+            }
+            case ARRIVE -> {
+                if (!flight.settled(mc, now)) return;
+                net.minecraft.client.Screenshot.grab(mc.gameDirectory, "flight-" + scenario() + ".png", mc.getMainRenderTarget(), message -> {});
+                state = State.REBUILD;
+                LogUtils.getLogger().info("VeloCore benchmark flight complete. Rebuilding all sections.");
                 render.beginRebuild(mc, now);
             }
             case REBUILD -> {
@@ -200,7 +229,10 @@ public final class Benchmark {
                 state = State.CHUNKS;
                 LogUtils.getLogger().info("VeloCore benchmark rebuild complete. Probing chunks.");
                 var server = mc.getSingleplayerServer();
-                requests = CompletableFuture.supplyAsync(() -> chunks.run(server.overworld()), server);
+                requests = CompletableFuture.supplyAsync(() -> {
+                    if (flight != null) flight.check(server.overworld());
+                    return chunks.run(server.overworld());
+                }, server);
             }
             case CHUNKS -> {
                 if (!requests.isDone()) return;
@@ -213,13 +245,17 @@ public final class Benchmark {
 
     private boolean positioned(Minecraft mc) {
         var p = mc.player;
+        if (flight != null) {
+            return p != null && p.isSpectator() && Math.abs(p.getX() - 8.5) < 0.001 && Math.abs(p.getY() - Flight.Y) < 0.001
+                    && Math.abs(p.getZ() - flight.lane()) < 0.001 && Math.abs(p.getXRot() - Flight.PITCH) < 0.01 && Math.abs(p.getYRot() - Flight.YAW) < 0.01;
+        }
         return p != null && p.isSpectator() && Math.abs(p.getX() - 8.5) < 0.001
                 && Math.abs(p.getY() - 176) < 0.001 && Math.abs(p.getZ() - 8.5) < 0.001
                 && Math.abs(p.getXRot() - 30) < 0.01 && Math.abs(p.getYRot()) < 0.01;
     }
 
     private void validate(Minecraft mc) {
-        if (!positioned(mc) || mc.getWindow().getWidth() != 1280 || mc.getWindow().getHeight() != 720
+        if (!(flight != null && state == State.RECORD ? flight.onCourse(mc) : positioned(mc)) || mc.getWindow().getWidth() != 1280 || mc.getWindow().getHeight() != 720
                 || mc.options.enableVsync().get() || mc.options.framerateLimit().get() != 260
                 || mc.options.renderDistance().get() != 10 || mc.options.simulationDistance().get() != 8
                 || !mc.options.graphicsMode().get().name().equals("FANCY") || mc.options.fov().get() != 70
@@ -231,6 +267,7 @@ public final class Benchmark {
 
     private void open(Minecraft mc) {
         lifetime.mark(visit, "opening");
+        if (flight != null) flight.visit(visit);
         LogUtils.getLogger().info("VeloCore benchmark opening world, reload={}", reload);
         var flows = mc.createWorldOpenFlows();
         if (reload) {
@@ -264,6 +301,7 @@ public final class Benchmark {
         var samples = requests.join();
         var valid = samples.stream().filter(r -> r.elapsedNs() != null && r.generated() == !reload)
                 .mapToLong(ChunkProbe.Request::elapsedNs).toArray();
+        if (flight != null) report.put("flight", flight.result());
         report.put("chunkRequests", samples);
         report.put("chunkOperation", reload ? "load" : "generation");
         report.put("chunkTimes", Stats.times(valid));

@@ -1,0 +1,12 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="velocoretest"
+version="1"
+displayName="VeloCore Compatibility Test Mod"
+description="Development only: changes Brain and collision code the way other mods do. Never distributed."
+
+[[mixins]]
+config="velocoretest.mixins.json"

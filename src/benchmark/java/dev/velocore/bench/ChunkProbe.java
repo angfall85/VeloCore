@@ -94,7 +94,7 @@ final class ChunkProbe {
      * The same content in separate digests (blocks, biomes, each persisted heightmap, plus the set of heightmaps), so a
      * difference after saving and loading can be attributed to one part.
      */
-    private static java.util.Map<String, String> partDigests(ChunkAccess chunk) {
+    static java.util.Map<String, String> partDigests(ChunkAccess chunk) {
         try {
             var parts = new java.util.LinkedHashMap<String, String>();
             MessageDigest blocks = MessageDigest.getInstance("SHA-256");

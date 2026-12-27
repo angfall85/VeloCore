@@ -128,7 +128,7 @@ final class ScreenProbe {
         require(mc.screen == screen, "screen not shown");
         ModuleList list = screen.moduleList();
         require(list.sectionCount() == 3, "sections " + list.sectionCount());
-        require(list.moduleCount() == 11, "rows " + list.moduleCount());
+        require(list.moduleCount() == 19, "rows " + list.moduleCount());
         Map<String, String> rows = new LinkedHashMap<>();
         for (ModuleStatus status : screen.statuses()) {
             String name = status.module().name();

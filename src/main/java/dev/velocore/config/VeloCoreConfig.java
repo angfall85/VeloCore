@@ -145,6 +145,30 @@ public final class VeloCoreConfig {
                 case "climateLookup" -> new String[] {
                         " Biome lookup in the climate tree without boxing and with a flat parameter array. Results are identical.",
                         " Пошук біому в кліматичному дереві без автобоксингу, з плоским масивом параметрів. Результати ідентичні." };
+                case "materialRules" -> new String[] {
+                        " Chooses the material of every generated block without a temporary iterator. Generated worlds are identical.",
+                        " Вибирає матеріал кожного згенерованого блока без тимчасового ітератора. Згенеровані світи ідентичні." };
+                case "surfaceSequence" -> new String[] {
+                        " Checks surface rules (grass, sand, snow and others) without a temporary iterator for every sequence.",
+                        " Перевіряє правила поверхні (трава, пісок, сніг та інші) без тимчасового ітератора для кожної послідовності." };
+                case "jigsawJoints" -> new String[] {
+                        " Assembles villages, trial chambers and other jigsaw structures without a stream for every pair of joints.",
+                        " Складає села, камери випробувань та інші модульні структури без потоку даних для кожної пари з'єднань." };
+                case "noiseBuffers" -> new String[] {
+                        " Reuses the temporary arrays of terrain noise sums, one set per generation thread.",
+                        " Повторно використовує тимчасові масиви сум шуму рельєфу, окремий набір на кожен потік генерації." };
+                case "noiseWrap" -> new String[] {
+                        " Prepares the noise functions of a chunk with one helper object instead of one per function.",
+                        " Готує функції шуму чанка з одним допоміжним об'єктом замість окремого на кожну функцію." };
+                case "aquiferSearch" -> new String[] {
+                        " Finds the nearest aquifer centres of a block from a small table per aquifer cell. Water and lava are identical.",
+                        " Шукає найближчі центри водоносних шарів у невеликій таблиці комірки. Вода й лава ідентичні." };
+                case "beardifierBounds" -> new String[] {
+                        " Skips the terrain adjustment around structures for blocks that no structure can reach.",
+                        " Пропускає підгонку рельєфу під структури для блоків, до яких жодна структура не дістає." };
+                case "blockCounts" -> new String[] {
+                        " Counts the blocks of a loaded chunk section in an array instead of a hash map.",
+                        " Рахує блоки завантаженої секції чанка в масиві замість хеш-таблиці." };
                 case "brainTick" -> new String[] {
                         " Mob AI (villagers, piglins, axolotls and others) without stream allocations; vanilla behaviour order is kept.",
                         " ШІ мобів (жителі, пігліни, аксолотлі та інші) без алокацій потоків; ванільний порядок поведінок збережено." };

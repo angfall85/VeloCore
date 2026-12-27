@@ -41,6 +41,8 @@ def serverProfile = file(serverBench == null ? 'run/server' : "run/server-bench-
 def control = providers.gradleProperty('control').getOrElse('false').toBoolean()
 def visits = providers.gradleProperty('visits').getOrElse('2').toInteger()
 // -PserverBenchTicks=N: longer server stress run (default 600 measured ticks)
+// -PserverPort=N: functional runs (not measurements) may run side by side, each on its own port
+def serverPort = providers.gradleProperty('serverPort').getOrElse('25599').toInteger()
 def serverBenchTicks = providers.gradleProperty('serverBenchTicks').getOrElse('600').toInteger()
 def seconds = providers.gradleProperty('seconds').getOrElse('45').toInteger()
 def capture = providers.gradleProperty('profileJfr').getOrElse('false').toBoolean()
@@ -48,7 +50,8 @@ def positionSwitch = providers.gradleProperty('sectionPositions').orNull
 def stage4Switch = providers.gradleProperty('stage4').orNull
 def stage5Switch = providers.gradleProperty('stage5').orNull
 def stage6Switch = providers.gradleProperty('stage6').orNull
-def chunkSwitches = ['chunkPacking', 'surfaceContext', 'aquiferScratch', 'climateLookup'].collectEntries { name ->
+def chunkSwitches = ['chunkPacking', 'surfaceContext', 'aquiferScratch', 'climateLookup', 'materialRules', 'surfaceSequence', 'jigsawJoints', 'noiseBuffers', 'noiseWrap',
+                     'aquiferSearch', 'beardifierBounds', 'blockCounts'].collectEntries { name ->
     def raw = providers.gradleProperty(name).orNull ?: stage4Switch
     if (raw != null && !(raw in ['true', 'false'])) {
         throw new GradleException("Use -P${name}=true or -P${name}=false")
@@ -112,6 +115,12 @@ if (!compatJars.isEmpty() && bench == null && serverBench == null) {
     throw new GradleException('-PcompatMods needs a fresh -Pbench=id or -PserverBench=id profile')
 }
 if (compatJars.unique(false).size() != compatJars.size()) throw new GradleException('compatMods: the same JAR is named twice')
+// -PtestMod=level|getter|iterator adds the development test mod (src/testmod): it changes a brain's behaviour map
+// directly and block collisions in one of three ways, as other mods do, and checks the result against vanilla.
+def testMod = providers.gradleProperty('testMod').orNull
+if (testMod != null && (!(testMod in ['level', 'getter', 'iterator']) || serverBench == null)) {
+    throw new GradleException('Use -PtestMod=level, getter or iterator with a fresh -PserverBench=id profile')
+}
 // Shader runs: -PshaderPack=file.zip from compat-mods/shaderpacks is copied into the profile and enabled for Iris.
 def shaderPack = providers.gradleProperty('shaderPack').orNull
 def shaderSource = shaderPack == null ? null : file("compat-mods/shaderpacks/${shaderPack}")
@@ -249,6 +258,7 @@ neoForge {
             }
             if (serverBench != null) {
                 systemProperty 'velocore.serverBench', serverBench
+                if (testMod != null) systemProperty 'velocoretest.mode', testMod
                 systemProperty 'velocore.serverBenchTicks', serverBenchTicks.toString()
                 // -PbiomeTie=qx,qy,qz[;...]: report exact ties of the vanilla climate search at these quart positions
                 def biomeTie = providers.gradleProperty('biomeTie').orNull
@@ -387,20 +397,37 @@ if (bench != null) {
     }
 }
 
+sourceSets {
+    testmod {
+        compileClasspath += sourceSets.main.compileClasspath
+    }
+}
+def testmodJar = tasks.register('testmodJar', Jar) {
+    description = 'The development test mod for -PtestMod runs. Never a release artifact.'
+    from sourceSets.testmod.output
+    archiveBaseName = 'velocoretest'
+    destinationDirectory = layout.buildDirectory.dir('testmod-libs')
+}
+
 if (serverBench != null) {
     tasks.named('runServer') {
+        def testJar = testMod == null ? null : testmodJar.flatMap { it.archiveFile }
+        if (testMod != null) dependsOn testmodJar
         doFirst {
+            if (testJar != null) {
+                new File(serverProfile, 'mods').mkdirs()
+                java.nio.file.Files.copy(testJar.get().asFile.toPath(), new File(serverProfile, 'mods/velocoretest.jar').toPath())
+            }
             serverProfile.mkdirs()
             if (new File(serverProfile, 'world').exists() || new File(serverProfile, 'server-tick.json').exists()) {
                 throw new GradleException('Server benchmark profile already used. Choose a new -PserverBench=id.')
             }
             new File(serverProfile, 'eula.txt').text = 'eula=true\n'
             copyConfig(serverProfile)
-            new File(serverProfile, 'server.properties').text = '''level-type=minecraft\\:flat
+            new File(serverProfile, 'server.properties').text = "server-port=${serverPort}\n" + '''level-type=minecraft\\:flat
 level-seed=2101202601
 online-mode=false
 server-ip=127.0.0.1
-server-port=25599
 spawn-protection=0
 max-tick-time=-1
 view-distance=8
@@ -423,6 +450,13 @@ motd=VeloCore-Server-Bench
                 throw new GradleException("Invalid server benchmark mechanics or tick output: " + result)
             }
             verifyAudit(data, result)
+            if (testMod != null) {
+                def testFile = new File(serverProfile, 'testmod.json')
+                def test = testFile.isFile() ? new groovy.json.JsonSlurper().parse(testFile) : null
+                if (test == null || test.ok != true || test.mode != testMod) {
+                    throw new GradleException("Compatibility test mod failed in ${testFile}: ${test?.failures}")
+                }
+            }
             // With third-party mods installed, a probe compares their code with vanilla. Only a difference in code that
             // belongs to an active VeloCore module fails the run; other differences are recorded in the JSON.
             def owner = { String kind ->
@@ -448,6 +482,20 @@ motd=VeloCore-Server-Bench
                     data.dataProbe.globalPalettes <= 0) {
                 throw new GradleException("Data equivalence probe failed in ${result}: ${data.dataProbe?.firstMismatchByKind}")
             }
+            // Brain code of another mod (Lithium) may differ from vanilla; only VeloCore's own module must be exact.
+            if (data.brainProbe == null || data.brainProbe.directChanges <= 0 || data.brainProbe.changesInsideBehaviors <= 0 ||
+                    (data.brainProbe.mismatches != 0 && (compatJars.isEmpty() || data.mixinAudit.modules.brainTick == 'active'))) {
+                throw new GradleException("Brain equivalence probe failed in ${result}: ${data.brainProbe?.firstMismatch}")
+            }
+            // The reason the module exists: a behaviour pass allocates nothing (vanilla: about 2.8 KB with 60 behaviours).
+            if (data.mixinAudit.modules.brainTick == 'active' && data.brainProbe.allocation.brainBytesPerPass > 1.0) {
+                throw new GradleException("Brain behaviour passes allocate again in ${result}: ${data.brainProbe.allocation}")
+            }
+            // Collision fast paths: on without other mods, off when the test mod changes the replaced vanilla code.
+            if (data.mixinAudit.modules.blockCollision == 'active' && compatJars.isEmpty() &&
+                    data.mixinAudit.directCollisionQueries != (testMod in [null, 'level'])) {
+                throw new GradleException("Unexpected state of the collision fast paths in ${result}: ${data.mixinAudit.directCollisionQueries}")
+            }
         }
     }
 }
@@ -455,7 +503,7 @@ motd=VeloCore-Server-Bench
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     def propertiesToExpand = [
         minecraft_version: minecraft_version,
-        neo_version: neo_version,
+        neo_min_version: neo_min_version,
         loader_version_range: loader_version_range,
         mod_id: mod_id,
         mod_name: mod_name,

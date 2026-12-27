@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "velocoretest.mixin",
+  "plugin": "velocoretest.ModeSelector",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BrainAccessor",
+    "LevelOverrideMixin",
+    "CollisionGetterReturnMixin",
+    "BlockCollisionsShapeMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

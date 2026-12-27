@@ -1,12 +1,14 @@
-param([string]$Out, [string[]]$Only = @())
+param([string]$Out, [string[]]$Only = @(),
+    [string]$Release = '',    # release JAR under test (server side)
+    [string]$Bench = '')      # benchmark JAR of the same version (client side)
 # Production client/server matrix: each scenario is a fresh instance under work\stage8\prod\<name>.
 $ErrorActionPreference = 'Stop'
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $sp = $PSScriptRoot
 $project = (Resolve-Path "$PSScriptRoot\..\..").Path
 $w = $env:VELOCORE_HOME
-$rel = "$w\stage8\jars\velocore-0.1.0-alpha.jar"
-$bench = "$w\stage8\jars\velocore-0.1.0-alpha-bench.jar"
+$rel = if ($Release) { $Release } else { "$project\release\velocore-0.3.0-beta.jar" }
+$bench = if ($Bench) { $Bench } else { "$w\stage12\jars\velocore-0.3.0-beta-bench.jar" }
 $off = "$project\tests\config\all-off.toml"
 $files = @{}
 Import-Csv "$project\compat-mods\manifest.csv" | Where-Object Sha512Ok -eq 'True' | ForEach-Object { $files[$_.Slug] = "$project\compat-mods\$($_.File)" }

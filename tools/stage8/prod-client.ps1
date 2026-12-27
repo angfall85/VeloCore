@@ -8,13 +8,14 @@ param(
     [string]$QuickPlay = '',     # host:port to join at startup
     [string]$QuickPlaySingle = '', # saves/ folder name of a singleplayer world to open at startup
     [string]$Xmx = '4G',
+    [string]$NeoVersion = '21.1.268', # installed version in ClientDir
     [int]$TimeoutMinutes = 20
 )
 # Starts the installed NeoForge client exactly as the official launcher does (version JSON arguments and libraries),
 # with an offline account. Returns the exit code; output goes to $GameDir\launcher-output.log.
 $ErrorActionPreference = 'Stop'
 $java = (Join-Path $env:JAVA_HOME 'bin\java.exe')
-$nf = Get-Content "$ClientDir\versions\neoforge-21.1.268\neoforge-21.1.268.json" -Raw | ConvertFrom-Json
+$nf = Get-Content "$ClientDir\versions\neoforge-$NeoVersion\neoforge-$NeoVersion.json" -Raw | ConvertFrom-Json
 $van = Get-Content "$ClientDir\versions\$($nf.inheritsFrom)\$($nf.inheritsFrom).json" -Raw | ConvertFrom-Json
 $features = @{ has_custom_resolution = $true; is_quick_play_multiplayer = [bool]$QuickPlay; is_quick_play_singleplayer = [bool]$QuickPlaySingle }
 
@@ -47,7 +48,7 @@ foreach ($l in @($nf.libraries) + @($van.libraries)) {
     if (-not (Test-Path $path)) { throw "missing library $path" }
     $cp.Add($path)
 }
-$versionJar = "$ClientDir\versions\neoforge-21.1.268\neoforge-21.1.268.jar"
+$versionJar = "$ClientDir\versions\neoforge-$NeoVersion\neoforge-$NeoVersion.jar"
 if (-not (Test-Path $versionJar)) { Copy-Item "$ClientDir\versions\$($nf.inheritsFrom)\$($nf.inheritsFrom).jar" $versionJar }
 $cp.Add($versionJar)
 
@@ -58,7 +59,7 @@ $md5[6] = ($md5[6] -band 0x0f) -bor 0x30; $md5[8] = ($md5[8] -band 0x3f) -bor 0x
 $uuid = ([BitConverter]::ToString($md5) -replace '-', '').ToLower()
 $vars = @{
     natives_directory = $natives; launcher_name = 'velocore-test'; launcher_version = '1'; classpath = ($cp -join ';')
-    library_directory = "$ClientDir\libraries"; classpath_separator = ';'; version_name = 'neoforge-21.1.268'
+    library_directory = "$ClientDir\libraries"; classpath_separator = ';'; version_name = "neoforge-$NeoVersion"
     auth_player_name = $User; game_directory = $GameDir; assets_root = $AssetsDir; assets_index_name = $van.assetIndex.id
     auth_uuid = $uuid; auth_access_token = '0'; clientid = '0'; auth_xuid = '0'; user_type = 'legacy'; version_type = 'release'
     resolution_width = "$Width"; resolution_height = "$Height"; quickPlayMultiplayer = $QuickPlay; quickPlaySingleplayer = $QuickPlaySingle

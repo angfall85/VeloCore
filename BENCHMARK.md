@@ -31,7 +31,7 @@ $rows | Format-Table Profile,Scenario,FPS,Low1,Low01,P99,TPS,MSPT,ChunkMeanMs
 
 | Параметр | Значення |
 | --- | --- |
-| Середовище | Minecraft 1.21.1, NeoForge 21.1.268, JDK 21, JVM `-Xms1G -Xmx4G` |
+| Середовище | Minecraft 1.21.1, NeoForge 21.1.268 (`neo_version` у `gradle.properties`), JDK 21, JVM `-Xms1G -Xmx4G`. Прогони на інших збірках NeoForge — [`tools/stage11`](tools/stage11/README.md) |
 | Світ | Seed `2101202601`, стандартна генерація, структури ввімкнено, без бонусної скрині |
 | Гравець | Спостерігач, мирна складність, Overworld, координати (8,5 / 176 / 8,5), yaw 0°, pitch 30° |
 | Умови | Час 6000, ясно, цикли дня і погоди вимкнено. Природний спавн мобів вимкнено, randomTickSpeed 0, spawnRadius 0. |
@@ -165,6 +165,7 @@ JFR з налаштуванням `profile` працює в пам’яті й �
 | `surfaceDigests` | клієнт | SHA-256 восьми нових чанків `(-400 − 24i, -400)`, згенерованих лише до етапу `SURFACE` (шум, водоноси, біоми, поверхня, без декорацій). Цей результат детермінований: він має збігатися між входами одного прогону й між прогонами з VeloCore і без нього. |
 | `collisionProbe` | сервер | Після виміряного вікна будується об’єм 64×6×64 зі станами всіх блоків (до 24 на блок), повітрям і 493 рухомими поршнями. Для 4 000 випадкових і вирівняних боксів і 4 контекстів (без сутності, зомбі, житель, залізний голем) ітерація `BlockCollisions` (`suffocating` = false/true), `noBlockCollision`, `noCollision`, `collidesWithSuffocatingBlock` і `findSupportingBlock` порівнюються з ванільним кодом (`VanillaBlockCollisions`, `VanillaCollisionReference`; див. «Ванільні еталони проб» нижче). Контрольний мутант (неповні блоки «перетинаються» за клітинкою) має давати відмінності (`mutantDifferences > 0`). Це доводить, що проба здатна помітити помилку. |
 | `dataProbe` | сервер | `PalettedContainer.pack` (стани й біоми, 8 112 контейнерів, зокрема глобальні палітри) і `PoiManager.getInChunk` (усі `Occupancy`) порівнюються з ванільною реалізацією (`VanillaDataReference`), включно з типом списку палітри. |
+
 | `redstoneClock` | сервер | Тік першого перемикання поршня (від початку прогріву) та розподіл інтервалів між перемиканнями. Пояснює коливання `pistonTransitions` між 199 і 200. |
 | `lifetime.json` → `forcedGc` | клієнт | Після останнього входу, поза всіма вікнами вимірювання, виконується явний `System.gc()` (до 20 разів), доки не стануть недосяжними всі світи, сервери, з’єднання, кеші чанків і гравці всіх входів. Будь-яке досяжне посилання зупиняє збірку. |
 
@@ -246,14 +247,30 @@ java tools/RegionCompare.java <світ-A>\region <світ-B>\region [стат�
 
 Перевірка встановлення й видалення на наявному світі — `tools/stage9/lifecycle.ps1` ([опис](tools/stage9/README.md)).
 
+### Тестовий мод сумісності
+
+`-PtestMod=level|getter|iterator` (лише разом з `-PserverBench`) збирає й додає в профіль мод `velocoretest` (`src/testmod`). Він змінює чужий для себе код так, як це роблять інші моди: додає й вилучає поведінки просто в карті `Brain` і додає один невидимий блок колізії через власний `getBlockCollisions` у `Level` (`level`), через зміну результату `CollisionGetter.getBlockCollisions` (`getter`) або всередині `BlockCollisions.computeNext` (`iterator`). Очікувані відповіді — ванільні, тож контрольний прогін з `tests/config/all-off.toml` теж має проходити. Результат — `testmod.json`; помилка зупиняє збірку. Якщо поруч є SmartBrainLib, ті самі перевірки поведінок повторюються через її `BrainUtils`. Мод ніколи не потрапляє у випускний JAR.
+
+Функціональні прогони сервера (не вимірювання) можна виконувати паралельно, задавши кожному свій `-PserverPort=<порт>`.
+
+### Етап 12 · генерація й завантаження чанків
+
+`GenBenchmark` у справжній інсталяції виділеного сервера: `.\tools\stage12\gen-run.ps1` (один прогін), `gen-matrix.ps1` (серія зі зворотним порядком у парних раундах), `gen-summary.ps1` (медіани й узгодженість раундів). Опис — у [tools/stage12](tools/stage12/README.md). `-Dvelocore.genProbes=true` додає проби проти ванільних алгоритмів.
+
+### Етап 14 · політ новою місцевістю
+
+`-Dvelocore.fly=<блоків за секунду>` у клієнтському бенчмарку: замість нерухомої камери глядач летить по прямій на висоті 200 звичайним рухом гравця. Перший вхід генерує місцевість, другий завантажує ту саму. З `-Dvelocore.flyNewLanes=true` кожен вхід летить новою смугою (для довгих сесій). Поле звіту `flight` містить кількість згенерованих і завантажених чанків, наявність 289 чанків навколо гравця в кожному тіку, кількість намальованих секцій, відбитки біомів і структур уздовж маршруту. FPS на різних конфігураціях можна порівнювати лише за однакової кількості намальованих секцій: `tools\stage14\sections.ps1`. Серії запускає `tools\stage14\series.ps1`.
+
 ### Ванільні еталони проб
 
-Репозиторій не містить коду Mojang. Ванільні алгоритми, з якими проби порівнюють VeloCore, створює завдання `generateVanillaReference` (`gradle/vanilla-reference.gradle`). Воно працює лише в тестових збірках (`-Pbench`, `-PserverBench`), читає декомпільовані джерела Minecraft, які NeoForge створює локально, і записує три класи в `build/…/generated/sources/vanillaReference/dev/velocore/bench/`:
+Репозиторій не містить коду Mojang. Ванільні алгоритми, з якими проби порівнюють VeloCore, створює завдання `generateVanillaReference` (`gradle/vanilla-reference.gradle`). Воно працює лише в тестових збірках (`-Pbench`, `-PserverBench`), читає декомпільовані джерела Minecraft, які NeoForge створює локально, і записує п’ять класів у `build/…/generated/sources/vanillaReference/dev/velocore/bench/`:
 
 | Клас | Ванільне джерело | Що додано |
 | --- | --- | --- |
 | `VanillaBlockCollisions` | `BlockCollisions` | Лічильники крайніх випадків і контрольний мутант `mutant()` |
 | `VanillaCollisionReference` | Стандартні методи `CollisionGetter`: `noCollision`, `noBlockCollision`, `getBlockCollisions`, `borderCollision`, `collidesWithSuffocatingBlock`, `findSupportingBlock` | Виклики `level` замість `this`, ванільний ітератор замість `BlockCollisions` |
 | `VanillaDataReference` | `PalettedContainer.pack`, `swapPalette`, `PoiManager.getInChunk` | Дані контейнера й пошук секції передаються параметрами; без детектора потоків |
+| `VanillaBeardifier` | `Beardifier.compute` з ядром впливу | Частини й з’єднання передаються в конструктор |
+
 
 Кожна правка має збігтися рівно стільки разів, скільки очікується, інакше збірка зупиняється. Після оновлення Minecraft чи NeoForge генератор треба переглянути, а не обходити. Прогони з `-PcompatMods` і `-PbinaryGame` не перекомпільовують гру, і NeoForge тоді не створює джерел. Такі прогони читають `build/moddev/artifacts/neoforge-<версія>-sources.jar` зі звичайної збірки, тож спершу виконайте `.\dev.bat build`.

@@ -3,7 +3,12 @@ param(
     [string]$VeloJar,              # release JAR under test
     [int]$Port = 25611,
     [string]$Seed = '2101202601',
-    [int]$StaySeconds = 60         # time in the world per phase
+    [int]$StaySeconds = 60,        # time in the world per phase
+    [string]$NeoVersion = '21.1.268',
+    [string]$ServerBase = '',      # installer output directories ('' = Stage 8 installation of 21.1.268)
+    [string]$ClientBase = '',
+    [string]$Xmx = '4G',
+    [string]$World = ''            # start from a copy of this saved world (another NeoForge version): singleplayer phases only
 )
 # Installs VeloCore into an existing world and removes it again, on a real dedicated server and in singleplayer:
 #   S1 server + client without VeloCore (the world is created), S2 both with VeloCore, S3 both without it again;
@@ -18,7 +23,7 @@ $root = "$work\stage9\lifecycle\$Name"
 if (Test-Path $root) { throw "instance $root already exists: use a new name" }
 $server = New-Item -ItemType Directory -Force "$root\server"
 $client = New-Item -ItemType Directory -Force "$root\client"
-$result = [ordered]@{ name = $Name; started = (Get-Date).ToString('s'); jar = (Split-Path $VeloJar -Leaf); jarSha256 = (Get-FileHash $VeloJar -Algorithm SHA256).Hash }
+$result = [ordered]@{ name = $Name; neoForge = $NeoVersion; started = (Get-Date).ToString('s'); jar = (Split-Path $VeloJar -Leaf); jarSha256 = (Get-FileHash $VeloJar -Algorithm SHA256).Hash }
 $phases = [ordered]@{}
 
 function Write-Utf8([string]$path, [string]$text) { [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false))) }
@@ -30,8 +35,8 @@ function Get-OfflineUuid([string]$user) {
 }
 
 # --- instances (same layout as tools/stage8/prod-scenario.ps1) ---
-New-Item -ItemType Junction -Path "$server\libraries" -Target "$work\stage8\server-base\libraries" | Out-Null
-Copy-Item "$work\stage8\server-base\user_jvm_args.txt" $server
+New-Item -ItemType Junction -Path "$server\libraries" -Target "$ServerBase\libraries" | Out-Null
+Copy-Item "$ServerBase\user_jvm_args.txt" $server
 New-Item -ItemType Directory -Force "$server\mods", "$server\config", "$client\mods", "$client\config", "$client\saves" | Out-Null
 Write-Utf8 "$server\eula.txt" "eula=true`n"
 Write-Utf8 "$server\server.properties" "online-mode=false`nserver-ip=127.0.0.1`nserver-port=$Port`nlevel-seed=$Seed`nview-distance=10`nsimulation-distance=8`nspawn-protection=0`nmotd=VeloCore-Stage9-$Name`n"
@@ -51,7 +56,7 @@ function Set-VeloCore([bool]$installed) {
 }
 
 function Start-Server([string]$tag) {
-    $cmdArgs = @('/c', "`"`"$java`" -Xms1G -Xmx4G @user_jvm_args.txt @libraries/net/neoforged/neoforge/21.1.268/win_args.txt nogui > console-$tag.log 2>&1`"")
+    $cmdArgs = @('/c', "`"`"$java`" -Xms1G -Xmx$Xmx @user_jvm_args.txt @libraries/net/neoforged/neoforge/$NeoVersion/win_args.txt nogui > console-$tag.log 2>&1`"")
     $psi = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', ($cmdArgs -join ' ')
     $psi.WorkingDirectory = $server.FullName; $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.CreateNoWindow = $true
     $p = [Diagnostics.Process]::Start($psi)
@@ -71,7 +76,7 @@ function Stop-Server($p, [string]$tag) {
 
 # Starts the client like the official launcher; returns the job. The java process is found by its game directory.
 function Start-Client([hashtable]$extra) {
-    $a = @{ ClientDir = "$work\stage8\client-base"; GameDir = $client.FullName; AssetsDir = $assets; TimeoutMinutes = 10; Xmx = '4G' }
+    $a = @{ ClientDir = $ClientBase; GameDir = $client.FullName; AssetsDir = $assets; TimeoutMinutes = 10; Xmx = $Xmx; NeoVersion = $NeoVersion }
     foreach ($k in $extra.Keys) { $a[$k] = $extra[$k] }
     Start-Job -ScriptBlock { param($s, $a) & $s @a } -ArgumentList "$project\tools\stage8\prod-client.ps1", $a
 }
@@ -102,7 +107,7 @@ function Get-LogFacts([string[]]$logs) {
         if (-not (Test-Path $log)) { continue }
         $leaf = Split-Path $log -Leaf
         $errors += Select-String -Path $log -Pattern '/ERROR\]|Exception in|FATAL|^\s*at dev\.velocore' | ForEach-Object { "${leaf}: $($_.Line)" }
-        $velo += Select-String -Path $log -Pattern 'velocore' | Where-Object { $_.Line -notmatch '\[VeloCore\] (Configuration |module |Self-check|\w+Mixin -> )|VeloCore 0\.1\.0' } | ForEach-Object { "${leaf}: $($_.Line)" }
+        $velo += Select-String -Path $log -Pattern 'velocore' | Where-Object { $_.Line -notmatch '\[VeloCore\] (Configuration |module |Self-check|\w+Mixin -> )|VeloCore \d+\.\d' } | ForEach-Object { "${leaf}: $($_.Line)" }
         $checks += Select-String -Path $log -Pattern '\[VeloCore\] Self-check finished.*' | ForEach-Object { "${leaf}: $($_.Matches[0].Value)" }
     }
     [ordered]@{ errorLines = $errors.Count; veloCoreErrorLines = @($errors | Where-Object { $_ -match 'dev\.velocore|\[VeloCore' }).Count
@@ -163,10 +168,15 @@ function Invoke-SinglePhase([string]$tag, [bool]$velo) {
 }
 
 try {
-    Invoke-ServerPhase 'S1-without' $false
-    Invoke-ServerPhase 'S2-with' $true
-    Invoke-ServerPhase 'S3-removed' $false
-    Copy-Item "$server\world" "$client\saves\lifecycle" -Recurse
+    if ($World) {
+        Copy-Item $World "$client\saves\lifecycle" -Recurse
+        $phases['W0-original'] = [ordered]@{ world = Save-Snapshot $World 'W0-original' }
+    } else {
+        Invoke-ServerPhase 'S1-without' $false
+        Invoke-ServerPhase 'S2-with' $true
+        Invoke-ServerPhase 'S3-removed' $false
+        Copy-Item "$server\world" "$client\saves\lifecycle" -Recurse
+    }
     Invoke-SinglePhase 'C1-with' $true
     Invoke-SinglePhase 'C2-removed' $false
 } catch {

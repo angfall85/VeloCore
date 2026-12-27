@@ -59,6 +59,8 @@ abstract class BlockCollisionsMixin<T> extends AbstractIterator<T> {
 
     @Inject(method = "computeNext", at = @At("HEAD"), cancellable = true, require = 0)
     private void velocore$computeNext(CallbackInfoReturnable<T> cir) {
+        // entityShape is null only in iterators created while computeNext was replaced; those must finish here.
+        if (!CollisionFlags.replaceIterator() && this.entityShape != null) return;
         Cursor3D cursor = this.cursor;
         AABB box = this.box;
         BlockPos.MutableBlockPos pos = this.pos;

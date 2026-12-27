@@ -4,7 +4,7 @@
 
 ## Файл `config/velocore-startup.toml`
 
-VeloCore реєструє один файл типу NeoForge `STARTUP` (`ModConfig.Type.STARTUP`). Такий файл завантажується одразу під час реєстрації в конструкторі мода, однаковий для клієнта й виділеного сервера, не синхронізується по мережі й не залежить від світу. Усі 11 параметрів мають позначку `gameRestart()`: Mixin-и вибираються один раз під час запуску, тому зміна діє лише після перезапуску гри.
+VeloCore реєструє один файл типу NeoForge `STARTUP` (`ModConfig.Type.STARTUP`). Такий файл завантажується одразу під час реєстрації в конструкторі мода, однаковий для клієнта й виділеного сервера, не синхронізується по мережі й не залежить від світу. Усі 19 параметрів мають позначку `gameRestart()`: Mixin-и вибираються один раз під час запуску, тому зміна діє лише після перезапуску гри.
 
 | Секція | Параметр | За замовчуванням | Автоматично пропускається за наявності |
 | --- | --- | --- | --- |
@@ -12,6 +12,14 @@ VeloCore реєструє один файл типу NeoForge `STARTUP` (`ModCon
 | | `surfaceContext` | `true` | `modernfix`, `c2me` |
 | | `aquiferScratch` | `true` | `c2me` |
 | | `climateLookup` | `true` | `modernfix` |
+| | `materialRules` | `true` | `modernfix`, `noisium`, `c2me` |
+| | `surfaceSequence` | `true` | `modernfix`, `c2me` |
+| | `jigsawJoints` | `true` | — |
+| | `noiseBuffers` | `true` | `c2me` |
+| | `noiseWrap` | `true` | — |
+| | `aquiferSearch` | `true` | `c2me` |
+| | `beardifierBounds` | `true` | `c2me` |
+| | `blockCounts` | `true` | `lithium`, `moonrise` |
 | `[entities]` | `brainTick` | `true` | `lithium` |
 | | `poiScan` | `true` | `lithium` |
 | | `blockCollision` | `true` | `lithium`, `moonrise` |
@@ -81,7 +89,7 @@ Mixin-и вибираються в `IMixinConfigPlugin.shouldApplyMixin` ще д
 
 ## Самоперевірка
 
-Після завантаження гри (`FMLLoadCompleteEvent`) VeloCore завжди перевіряє кожен вибраний Mixin і записує в журнал стан кожного модуля й підсумок (`[VeloCore] Self-check finished in … ms: N of 11 modules active`). Окремий аргумент `-Dvelocore.audit=true` більше не потрібний. Стан «Помилка» пишеться в журнал із рівнем ERROR (з назвами Mixin-ів і обробників) і показується на екрані, але гру не зупиняє.
+Після завантаження гри (`FMLLoadCompleteEvent`) VeloCore завжди перевіряє кожен вибраний Mixin і записує в журнал стан кожного модуля й підсумок (`[VeloCore] Self-check finished in … ms: N of 19 modules active`). Окремий аргумент `-Dvelocore.audit=true` більше не потрібний. Стан «Помилка» пишеться в журнал із рівнем ERROR (з назвами Mixin-ів і обробників) і показується на екрані, але гру не зупиняє.
 
 ## Аргументи JVM
 

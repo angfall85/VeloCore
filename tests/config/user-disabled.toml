@@ -4,6 +4,14 @@ chunkPacking = false
 surfaceContext = true
 aquiferScratch = true
 climateLookup = true
+materialRules = true
+surfaceSequence = true
+jigsawJoints = true
+noiseBuffers = true
+noiseWrap = true
+aquiferSearch = true
+beardifierBounds = true
+blockCounts = true
 
 [entities]
 brainTick = false

@@ -1,5 +1,6 @@
 package dev.velocore;
 
+import dev.velocore.tick.CollisionFlags;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,8 @@ public final class MixinAudit {
             "Lorg/spongepowered/asm/mixin/gen/Accessor;",
             "Lorg/spongepowered/asm/mixin/gen/Invoker;");
 
+    private static final String OVERWRITE = "Lorg/spongepowered/asm/mixin/Overwrite;";
+
     /** One mixin/target pair: the selector's decision and, once applied, call sites per handler. */
     public static final class Entry {
         public final String mixin;
@@ -48,7 +51,7 @@ public final class MixinAudit {
         public final String reason;
         volatile boolean applied;
         volatile Map<String, Integer> handlers = Map.of();
-        /** Handler name -> "injector" or "accessor". */
+        /** Handler name -> "injector", "accessor" or "overwrite". */
         volatile Map<String, String> handlerKinds = Map.of();
         /**
          * The target's ClassNode, kept only while auditing. MixinExtras applies WrapOperation/WrapMethod after the
@@ -104,16 +107,20 @@ public final class MixinAudit {
         }
         entry.handlerKinds = Map.copyOf(kinds);
         // Counts at this point include regular injectors; MixinExtras handlers are recounted by verify().
-        entry.handlers = count(targetClass, entry.handlerKinds);
+        entry.handlers = count(targetClass, entry.handlerKinds, mixin);
         if (retainNodes()) entry.pendingNode = targetClass;
         entry.applied = true;
     }
 
-    private static Map<String, Integer> count(ClassNode targetClass, Map<String, String> kinds) {
+    private static Map<String, Integer> count(ClassNode targetClass, Map<String, String> kinds, String mixin) {
         Map<String, Integer> handlers = new LinkedHashMap<>();
         for (var kind : kinds.entrySet()) {
             String name = kind.getKey();
-            handlers.put(name, kind.getValue().equals("accessor") ? countMethods(targetClass, name) : countCalls(targetClass, name));
+            handlers.put(name, switch (kind.getValue()) {
+                case "accessor" -> countMethods(targetClass, name);
+                case "overwrite" -> countOverwritten(targetClass, name, mixin);
+                default -> countCalls(targetClass, name);
+            });
         }
         return Map.copyOf(handlers);
     }
@@ -132,6 +139,7 @@ public final class MixinAudit {
         for (AnnotationNode a : all) {
             if (INJECTORS.contains(a.desc)) return "injector";
             if (ACCESSORS.contains(a.desc)) return "accessor";
+            if (OVERWRITE.equals(a.desc)) return "overwrite";
         }
         return null;
     }
@@ -152,6 +160,15 @@ public final class MixinAudit {
         return count;
     }
 
+    /** Methods that still carry this mixin's code: another mod's mixin could have overwritten the same method later. */
+    private static int countOverwritten(ClassNode target, String name, String mixin) {
+        int count = 0;
+        for (MethodNode method : target.methods) {
+            if (method.name.equals(name) && mixin.equals(ForeignCode.origin(method))) count++;
+        }
+        return count;
+    }
+
     private static int countMethods(ClassNode target, String name) {
         int count = 0;
         for (MethodNode method : target.methods) {
@@ -167,6 +184,8 @@ public final class MixinAudit {
     public static synchronized Map<String, Object> verify() {
         boolean counted = !verified;
         ClassLoader loader = MixinAudit.class.getClassLoader();
+        ClassNode iterator = null;
+        ClassNode queries = null;
         for (Entry entry : List.copyOf(ENTRIES.values())) {
             if (!entry.selected) continue;
             try {
@@ -178,16 +197,41 @@ public final class MixinAudit {
             }
             ClassNode node = entry.pendingNode;
             if (node != null) {
-                entry.handlers = count(node, entry.handlerKinds);
+                if (entry.mixin.endsWith(".BlockCollisionsMixin")) iterator = node;
+                if (entry.mixin.endsWith(".CollisionGetterMixin")) queries = node;
+                entry.handlers = count(node, entry.handlerKinds, entry.mixin);
                 entry.pendingNode = null;
             }
         }
+        if (counted) checkCollisionCode(iterator, queries);
         verified = true;
         Map<String, Object> report = report();
         // True when this call or an earlier one counted the final bytecode of every target loaded before it.
         report.put("finalBytecodeCounted", counted || lastReport != null);
         lastReport = Map.copyOf(report);
         return report;
+    }
+
+    /** The CollisionGetter methods whose vanilla code the fast paths replace, and what that code calls. */
+    private static final Set<String> COLLISION_QUERIES = Set.of("noCollision", "noBlockCollision", "findSupportingBlock",
+            "getBlockCollisions", "borderCollision");
+    private static volatile List<String> foreignCollisionMixins = List.of();
+
+    /** Turns the blockCollision fast paths on, unless another mod's mixin changes the vanilla code they replace. */
+    private static void checkCollisionCode(ClassNode iterator, ClassNode queries) {
+        Set<String> inIterator = iterator == null ? Set.of() : ForeignCode.mixinsIn(iterator, method -> true);
+        Set<String> inQueries = queries == null ? Set.of()
+                : ForeignCode.mixinsIn(queries, method -> COLLISION_QUERIES.contains(method.name));
+        // Without the bytecode of both classes (module off or a target that failed to load) nothing is proven.
+        boolean inspected = iterator != null && queries != null;
+        CollisionFlags.verified(!inIterator.isEmpty(), !inQueries.isEmpty() || !inspected);
+        List<String> foreign = new ArrayList<>(inIterator);
+        foreign.addAll(inQueries);
+        foreignCollisionMixins = List.copyOf(foreign);
+        if (!foreign.isEmpty()) {
+            LOG.info("[VeloCore] blockCollision: other mods change block collisions ({}), so {} run vanilla code", foreign,
+                    inIterator.isEmpty() ? "the collision queries" : "the collision iterator and queries");
+        }
     }
 
     /** The module states of the last {@link #verify()}, or null if it has not run yet. Never loads classes. */
@@ -270,6 +314,8 @@ public final class MixinAudit {
         result.put("failures", failures);
         result.put("modules", modules);
         result.put("mixins", rows);
+        result.put("foreignCollisionMixins", foreignCollisionMixins);
+        result.put("directCollisionQueries", CollisionFlags.directQueries());
         return result;
     }
 
